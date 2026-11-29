@@ -15,6 +15,8 @@ npx skills add bajor/skills
 ## Layout
 
 - `agents/AGENTS.md`: shared coding guidelines, with [global setup instructions](agents/README.md).
+- Browse [`prompts/`](prompts/) for reusable prompts, including
+  [Turn handwritten iPad feedback into refactoring prompts](prompts/ipad-feedback-to-refactoring-prompts.md).
 - `skills/<name>/SKILL.md`: an installable agent skill and its supporting files.
 - `catalog.json`: source provenance and content hashes for every retained skill.
 - `LICENSES/pstack-MIT.txt`: license for imported pstack material.
