@@ -1,33 +1,40 @@
-# Shared agent instructions
+# Współdzielone instrukcje dla agentów (shared agent instructions)
 
-Keep one global instruction file at `~/AGENTS.md`, in the root of your home
-directory, not the filesystem root. Use [AGENTS.md](AGENTS.md) as the template.
-The maintained template now lives in `bajor/skills/agents/AGENTS.md`, moved from
+Trzymaj jeden globalny plik instrukcji w `~/AGENTS.md`, w katalogu domowym (home
+directory), a nie w katalogu głównym systemu plików (filesystem root). Użyj
+[AGENTS.md](AGENTS.md) jako template'u. Utrzymywany template znajduje się teraz
+w `bajor/skills/agents/AGENTS.md`, przeniesiony z
 `bajor/tools-configs/agents/AGENTS.md`.
 
-Migrating from a tools-configs checkout? Repoint any links to a standalone
-`~/AGENTS.md` before updating that checkout; its `agents/` directory was removed.
+Template jest napisany po polsku, z angielskimi wstawkami, i każe agentom w ten
+sam sposób rozmawiać z użytkownikiem.
 
-1. Create or update `~/AGENTS.md` by merging the template with any existing rules
-   from that file and the harness instruction files below. Back up existing files
-   before replacing them.
-2. Back up existing harness instruction files, then replace them with direct
-   symlinks to `~/AGENTS.md`:
+Migrujesz z checkoutu tools-configs? Zanim zaktualizujesz ten checkout, przepnij
+wszystkie linki na samodzielny `~/AGENTS.md`; jego katalog `agents/` został
+usunięty.
 
-   | Harness | Global instruction file |
+1. Utwórz lub zaktualizuj `~/AGENTS.md`, łącząc template z istniejącymi regułami
+   z tego pliku i z plików instrukcji harnessów poniżej. Zanim zastąpisz
+   istniejące pliki, zrób ich backup.
+2. Zrób backup istniejących plików instrukcji harnessów, a potem zastąp je
+   bezpośrednimi symlinkami do `~/AGENTS.md`:
+
+   | Harness | Globalny plik instrukcji |
    | --- | --- |
    | Claude Code | `~/.claude/CLAUDE.md` |
    | OpenAI Codex | `~/.codex/AGENTS.md` |
    | OpenCode | `~/.config/opencode/AGENTS.md` |
 
-   These are the default paths; use the configured directories if overridden.
-3. Start new Claude Code and Codex sessions. OpenCode reloads global instructions
-   automatically before its next model request.
+   To są ścieżki domyślne; jeśli katalogi są nadpisane w konfiguracji, użyj
+   skonfigurowanych.
+3. Uruchom nowe sesje Claude Code i Codex. OpenCode automatycznie przeładowuje
+   globalne instrukcje przed kolejnym requestem do modelu.
 
-Do not link global instructions to a Git checkout: switching branches must not
-change your global rules. Update `~/AGENTS.md` deliberately when adopting changes
-from this template. This directory is an instruction template, not an installable
-skill; `npx skills add bajor/skills` does not install these global instructions.
+Nie linkuj globalnych instrukcji do checkoutu Gita: przełączenie brancha nie
+może zmieniać twoich globalnych reguł. Aktualizuj `~/AGENTS.md` świadomie, gdy
+przyjmujesz zmiany z tego template'u. Ten katalog to template instrukcji, a nie
+instalowalny skill; `npx skills add bajor/skills` nie instaluje tych globalnych
+instrukcji.
 
-Setup is complete when all three symlinks resolve directly to `~/AGENTS.md` and
-the tools load the same rules.
+Setup jest zakończony, gdy wszystkie trzy symlinki wskazują bezpośrednio na
+`~/AGENTS.md` i narzędzia ładują te same reguły.
