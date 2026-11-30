@@ -1,76 +1,83 @@
 ---
 name: ipad-review-export
-description: Use when the user wants a change summary, plan, review, or architecture write-up delivered as a clean printable PDF to read and annotate with an Apple Pencil on an iPad. Triggers include "send this to my iPad", "make a review PDF", "export the plan for markup", "PDF I can write on", or any request to hand work off for tablet reading. Concepts with structure are drawn as inline SVG figures. Two registers: a 2 to 6 page change summary, and a deep dive that records each decision's constraints, trade-offs and cap headroom at the length that needs. Pairs with ipad-review-import, which reads the annotated PDF back.
+description: Używaj, gdy użytkownik chce dostać change summary, plan, review albo opis architektury jako czysty PDF do druku, który przeczyta i oznaczy Apple Pencilem na iPadzie. Triggery to m.in. „wyślij to na iPada”, „zrób PDF do review”, „wyeksportuj plan do oznaczenia”, "send this to my iPad", "make a review PDF", "export the plan for markup", "PDF I can write on" albo każda prośba o przekazanie pracy do czytania na tablecie. PDF jest po polsku z angielskimi wstawkami. Pojęcia o strukturze są rysowane jako inline SVG figures. Ma dwa rejestry, czyli change summary na 2 do 6 stron oraz deep dive, który dla każdej decyzji zapisuje constraints, trade-offy i headroom limitów na tylu stronach, ile potrzeba. W parze z ipad-review-import, który wczytuje oznaczony PDF z powrotem.
 ---
 
 # ipad-review-export
 
-Turn the current work product (a diff, a plan, an architecture section) into a
-typeset A4 PDF, then place it in the iCloud Drive folder that the iPad's Files
-app shows. The user annotates it in place with the Pencil; the companion skill
-`ipad-review-import` reads those annotations back and applies them.
+Zamień bieżący wynik pracy (diff, plan, sekcję architektury) w złożony PDF A4,
+a potem umieść go w folderze iCloud Drive, który widać w aplikacji Files na
+iPadzie. Użytkownik oznacza go na miejscu Pencilem; towarzyszący skill
+`ipad-review-import` wczytuje te adnotacje z powrotem i je stosuje.
 
-Scope: macOS with Google Chrome (or any Chromium) installed and iCloud Drive
-enabled. Output is one PDF per run. No network access is needed beyond iCloud's
-own sync.
+Zakres (scope): macOS z zainstalowanym Google Chrome (albo dowolnym Chromium)
+i włączonym iCloud Drive. Wynik to jeden PDF na uruchomienie. Poza własną
+synchronizacją iCloud dostęp do sieci nie jest potrzebny.
 
-## Constants
+## Stałe (Constants)
 
 ```bash
 INBOX="$HOME/Library/Mobile Documents/com~apple~CloudDocs/iPad Review"
 ARCHIVE="$HOME/.cache/ipad-review/sent"
 CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-# If Chrome is missing, use any Chromium binary: /Applications/Chromium.app/...
-# or `command -v chromium chrome google-chrome` on PATH.
-SCRATCH="$(mktemp -d)"                 # all temporary files go here
-NAME="$(date +%Y-%m-%d-%H%M)-<slug>"   # <slug>: short kebab-case topic
+# Jeśli brakuje Chrome, użyj dowolnej binarki Chromium: /Applications/Chromium.app/...
+# albo `command -v chromium chrome google-chrome` z PATH.
+SCRATCH="$(mktemp -d)"                 # tu trafiają wszystkie pliki tymczasowe
+NAME="$(date +%Y-%m-%d-%H%M)-<slug>"   # <slug>: krótki temat w kebab-case
 ```
 
 ## Workflow
 
-1. **Gather content.** Actor: agent. Collect what the user wants reviewed:
-   `git diff`/`git log` for changes, the plan file for plans, the named
-   documents for architecture. Expected result: you can state in one sentence
-   what decision set the reader is reviewing. Failure: the request names no
-   reviewable artifact; ask which one.
+1. **Zbierz treść.** Wykonawca (actor): agent. Zbierz to, co użytkownik chce
+   przejrzeć: `git diff`/`git log` dla zmian, plik planu dla planów, wskazane
+   dokumenty dla architektury. Oczekiwany wynik: da się jednym zdaniem
+   powiedzieć, jaki zestaw decyzji (decision set) czytelnik przegląda.
+   Porażka: prośba nie wskazuje żadnego artefaktu do review; zapytaj, o który
+   chodzi.
 
-2. **Write the document as HTML.** Actor: agent, Write tool. Copy
-   `assets/template.html` (relative to this skill) to `$SCRATCH/review.html`
-   and replace everything inside `<main>` except the header and the trailing
-   legend. Keep the CSS untouched. The document is a review instrument, not a
-   dump. Its shape:
-   - Title names the decision set, not the branch name.
-   - Meta line: date, repository and branch, short commit SHA, author.
-   - "Summary" section: at most six sentences on what changed and why it
-     matters.
-   - Body: the decisions as numbered items with a bold lead sentence each,
-     code excerpts only where a decision lives in the code, tables only for
-     enumerable comparisons.
-   - Depth: each decision records, in prose and in this order, (a) the
-     constraint that forces it: a platform rule, a measured number or an
-     owner requirement, named with its figure; (b) the trade-off: what the
-     choice gives up, and the strongest rejected alternative with the
-     reason it lost; (c) where a cap or budget exists: the cap, the measured
-     value against it, the remaining headroom, and the behavior when the cap
-     is hit. An item with none of these is context, not a decision; fold it
-     into the summary or drop it.
-   - Register and length: there is no page cap. A change summary stays as
-     brief as its decisions allow; when the user asks for depth (a deep
-     dive, "not deep enough", an architecture study), take every page the
-     constraints and trade-offs need. Depth never comes from restating at
-     more length; it comes from constraints, rejected alternatives, numbers
-     and their consequences.
-   - Diagrams: every concept with structure (a flow, a topology, a lifecycle,
-     a layering) is drawn as an inline SVG figure under the Diagrams rules
-     below. No ASCII-art diagram ships in the PDF. In a deep dive, a cap
-     with measured pressure against it deserves a budget-bar figure showing
-     used against remaining.
-   - No closing questions section. A decision that waits on the reader is a
-     body item where it belongs, opening with a bold "Open, yours:" lead;
-     the reader answers it in the margin per the mark legend.
-   Expected result: valid HTML file. Failure: none expected.
+2. **Napisz dokument jako HTML.** Wykonawca: agent, Write tool. Skopiuj
+   `assets/template.html` (ścieżka względem tego skilla) do
+   `$SCRATCH/review.html` i zastąp wszystko wewnątrz `<main>` poza headerem
+   i końcową legendą. Nie ruszaj CSS. Dokument to narzędzie do review, a nie
+   zrzut treści. Jego kształt:
+   - Język: polski z angielskimi wstawkami. Terminy techniczne oraz nazwy
+     plików, komend, flag, API i typów zostają po angielsku. Kodu i cytatów
+     z kodu nie tłumacz.
+   - Tytuł nazywa zestaw decyzji, a nie nazwę brancha.
+   - Linia meta: data, repozytorium i branch, krótki SHA commita, autor.
+   - Sekcja „Podsumowanie”: najwyżej sześć zdań o tym, co się zmieniło
+     i dlaczego ma to znaczenie.
+   - Treść (body): decyzje jako numerowane punkty, każdy z pogrubionym zdaniem
+     otwierającym (lead); fragmenty kodu tylko tam, gdzie decyzja żyje
+     w kodzie, tabele tylko dla porównań, które da się rozpisać punkt po punkcie
+     (enumerable).
+   - Głębia: każda decyzja zapisuje prozą i w tej kolejności: (a) constraint,
+     który ją wymusza: regułę platformy, zmierzoną liczbę albo wymaganie
+     właściciela, nazwane razem z liczbą; (b) trade-off: z czego wybór
+     rezygnuje oraz najmocniejszą odrzuconą alternatywę z powodem, dla którego
+     przegrała; (c) jeśli istnieje limit (cap) lub budżet: limit, zmierzoną
+     wartość względem niego, pozostały headroom i zachowanie po osiągnięciu
+     limitu. Punkt bez żadnego z tych elementów to kontekst, a nie decyzja;
+     włącz go do podsumowania albo usuń.
+   - Rejestr i długość: nie ma limitu stron. Change summary jest tak krótkie,
+     jak pozwalają jego decyzje; gdy użytkownik prosi o głębię (deep dive,
+     „za płytko”, "not deep enough", studium architektury), weź tyle stron,
+     ile potrzebują constraints i trade-offy. Głębia nigdy nie bierze się
+     z powtarzania tego samego dłużej; bierze się z constraints, odrzuconych
+     alternatyw, liczb i ich konsekwencji.
+   - Diagramy: każde pojęcie o strukturze (flow, topologia, lifecycle,
+     warstwy) jest rysowane jako inline SVG figure zgodnie z regułami
+     z sekcji Diagramy poniżej. Żaden diagram w ASCII-art nie trafia do
+     PDF-a. W deep dive limit, na który działa zmierzona presja, zasługuje na
+     figure z paskiem budżetu (budget bar), który pokazuje zużycie względem
+     tego, co zostało.
+   - Bez końcowej sekcji pytań. Decyzja, która czeka na czytelnika, jest
+     punktem w treści tam, gdzie pasuje, i zaczyna się pogrubionym leadem
+     „Otwarte, twoja decyzja:”; czytelnik odpowiada na marginesie zgodnie
+     z legendą oznaczeń.
+   Oczekiwany wynik: poprawny plik HTML. Porażka: nie przewiduje się żadnej.
 
-3. **Print to PDF with headless Chrome.** Actor: agent, Bash:
+3. **Wydrukuj PDF headless Chrome'em.** Wykonawca: agent, Bash:
 
    ```bash
    "$CHROME" --headless --disable-gpu --no-first-run \
@@ -79,100 +86,108 @@ NAME="$(date +%Y-%m-%d-%H%M)-<slug>"   # <slug>: short kebab-case topic
      "file://$SCRATCH/review.html"
    ```
 
-   `--user-data-dir` must point at a throwaway directory or Chrome refuses to
-   start while the user's Chrome is open. Expected result: Chrome logs "bytes
-   written".
-   Failure: "Failed to create socket directory" or "Operation not permitted"
-   means an OS sandbox is blocking Chrome's sockets; rerun this one command
-   outside the sandbox through the harness permission gate.
+   `--user-data-dir` musi wskazywać na jednorazowy katalog, inaczej Chrome nie
+   wystartuje, gdy Chrome użytkownika jest otwarty. Oczekiwany wynik: Chrome
+   loguje "bytes written".
+   Porażka: "Failed to create socket directory" albo "Operation not permitted"
+   oznacza, że sandbox systemu blokuje sockety Chrome'a; uruchom ponownie tę
+   jedną komendę poza sandboxem przez permission gate harnessu.
 
-4. **Check the layout on every page.** Actor: agent. If the harness reads
-   PDFs natively, read `$SCRATCH/$NAME.pdf` itself, all pages. Otherwise:
+4. **Sprawdź layout na każdej stronie.** Wykonawca: agent. Jeśli harness czyta
+   PDF-y natywnie, przeczytaj bezpośrednio plik `$SCRATCH/$NAME.pdf`, wszystkie strony.
+   W przeciwnym razie:
 
    ```bash
-   qlmanage -t -s 1400 -o "$SCRATCH" "$SCRATCH/$NAME.pdf"   # page 1 only
+   qlmanage -t -s 1400 -o "$SCRATCH" "$SCRATCH/$NAME.pdf"   # tylko strona 1
    ```
 
-   then, when the `ipad-review-import` venv exists at
-   `$HOME/.cache/ipad-review/venv`, render the remaining pages with that
-   skill's `scripts/pdf_pages.py render` and read them too. Expected result:
-   on every checked page, no clipped text, no orphan heading at a page bottom,
-   code blocks intact, and every SVG figure whole: no label clipped at the
-   viewBox edge, arrowheads present, the caption on the same page as its
-   figure. A page nothing could render goes unchecked; name it in
-   the final message. Failure: fix the HTML and repeat steps 3 and 4 once.
+   a potem, jeśli venv skilla `ipad-review-import` istnieje w
+   `$HOME/.cache/ipad-review/venv`, wyrenderuj pozostałe strony przez
+   `scripts/pdf_pages.py render` z tamtego skilla i też je przeczytaj.
+   Oczekiwany wynik: na każdej sprawdzonej stronie nie ma uciętego tekstu ani
+   osieroconego nagłówka na dole strony, bloki kodu są całe, a każda SVG figure
+   jest kompletna: żadna etykieta nie jest ucięta na krawędzi viewBox, groty
+   strzałek są na miejscu, a podpis jest na tej samej stronie co jego figure.
+   Strona, której nic nie zdołało wyrenderować, zostaje niesprawdzona; wymień
+   ją w końcowej wiadomości. Porażka: popraw HTML i powtórz kroki 3 i 4 jeden
+   raz.
 
-5. **Archive the clean copy.** Actor: agent, Bash:
+5. **Zarchiwizuj czystą kopię.** Wykonawca: agent, Bash:
    `mkdir -p "$ARCHIVE" && cp "$SCRATCH/$NAME.pdf" "$ARCHIVE/"`.
-   `ipad-review-import` diffs the annotated file against this copy to find the
-   marked pages. Failure: none expected.
+   `ipad-review-import` porównuje (diff) oznaczony plik z tą kopią, żeby
+   znaleźć oznaczone strony. Porażka: nie przewiduje się żadnej.
 
-6. **Export to the iPad.** Actor: agent, Bash. Gate first:
-   `[ -d "$HOME/Library/Mobile Documents/com~apple~CloudDocs" ]`; when that
-   directory is missing, iCloud Drive is off on this Mac, stop and tell the
-   user (a `mkdir -p` before this check would fabricate a local, non-syncing
-   folder and mask the failure). Only then
+6. **Wyeksportuj na iPada.** Wykonawca: agent, Bash. Najpierw gate:
+   `[ -d "$HOME/Library/Mobile Documents/com~apple~CloudDocs" ]`; jeśli tego
+   katalogu brakuje, iCloud Drive jest wyłączony na tym Macu: zatrzymaj się
+   i powiedz o tym użytkownikowi (`mkdir -p` przed tym checkiem stworzyłby
+   lokalny, niesynchronizowany folder i zamaskował porażkę). Dopiero wtedy
    `mkdir -p "$INBOX" && cp "$SCRATCH/$NAME.pdf" "$INBOX/"`.
-   iCloud uploads the file by itself; `ls -la "$INBOX"` confirming the copy is
-   the only check needed. Do not run `brctl status`; it streams and hangs a
-   non-interactive shell. Failure: "Operation not permitted" means an OS
-   sandbox blocks writes under `~/Library/Mobile Documents`; rerun this one
-   command outside the sandbox through the harness permission gate.
+   iCloud sam wysyła plik; `ls -la "$INBOX"` potwierdzające kopię to jedyny
+   potrzebny check. Nie uruchamiaj `brctl status`; streamuje output i zawiesza
+   nieinteraktywny shell. Porażka: "Operation not permitted" oznacza, że
+   sandbox systemu blokuje zapisy pod `~/Library/Mobile Documents`; uruchom
+   ponownie tę jedną komendę poza sandboxem przez permission gate harnessu.
 
-7. **Tell the user where it is.** Final message states: the file name, that it
-   appears on the iPad under Files > iCloud Drive > iPad Review, and how to
-   annotate so the round trip works: open the PDF, tap the Markup pencil, write
-   directly on the page, tap Done. Markup saves into the same file and iCloud
-   syncs it back; no export step is needed on the iPad.
+7. **Powiedz użytkownikowi, gdzie jest plik.** Końcowa wiadomość podaje nazwę
+   pliku, informację, że pojawi się na iPadzie w Files > iCloud Drive > iPad
+   Review, oraz instrukcję adnotacji, przy której round trip działa: otwórz
+   PDF, stuknij ołówek Markup, pisz bezpośrednio na stronie, stuknij Done.
+   Markup zapisuje do tego samego pliku, a iCloud synchronizuje go z powrotem;
+   na iPadzie nie trzeba nic eksportować.
 
-## Diagrams
+## Diagramy
 
-A concept with structure gets a drawn figure: data flows, process topologies,
-trust boundaries, lifecycles, gate layers. Draw it as inline SVG; vector lines
-stay crisp at any Pencil zoom, and the Markup ink lands on top cleanly. A
-diagram must still earn its place: when two plain sentences say it, keep the
-sentences.
+Pojęcie o strukturze dostaje rysunek (figure): data flows, topologie procesów,
+granice zaufania (trust boundaries), lifecycles, warstwy gate'ów. Rysuj go jako
+inline SVG; linie wektorowe zostają ostre przy każdym zoomie Pencila, a tusz
+z Markup czysto kładzie się na wierzchu. Diagram nadal musi zasłużyć na swoje
+miejsce: jeśli wystarczą dwa zwykłe zdania, zostaw zdania.
 
-- Inline `<svg>` inside `<figure class="diagram">`, followed by a
-  `<figcaption>` that names what the reader should see. The template styles
-  both; `assets/template.html` carries a minimal example figure.
-- Give each `<svg>` a `viewBox` about 700 units wide and `width="100%"`.
-  At that scale a 12-unit label prints near 8 pt, the floor for legibility;
-  never draw text smaller. Keep every element inside the viewBox: Chrome
-  clips at its edge without warning.
-- Use only the template's SVG classes (`box`, `wash`, `edge`, `dashed`,
-  `boxlabel`, `edgelabel`) so figures inherit the document's inks. Add no
-  colors of your own, and never let color alone carry meaning: the page may
-  be printed or read in grayscale.
-- Arrowheads come from a `<marker>` defined in the figure's own `<defs>`,
-  with an id unique across the whole document (`arrow-f1`, `arrow-f2`, ...).
-  Duplicate marker ids across inline SVGs all resolve to the first one and
-  corrupt later figures.
-- When line styles differ in meaning (solid IPC against dashed consent-gated
-  transfer, say), add a small legend row inside the SVG, in `edgelabel` text.
-- Budget: a figure is at most half a page tall; the template's
-  `break-inside: avoid-page` keeps it on one page, so an over-tall figure
-  pushes a page break and wastes paper. Split an over-tall diagram into two
-  figures instead.
+- Inline `<svg>` wewnątrz `<figure class="diagram">`, a po nim `<figcaption>`,
+  który nazywa, co czytelnik ma zobaczyć. Template ostylowuje oba;
+  `assets/template.html` zawiera minimalny przykładowy figure.
+- Daj każdemu `<svg>` `viewBox` o szerokości około 700 jednostek
+  i `width="100%"`. W tej skali 12-jednostkowa etykieta drukuje się jako
+  około 8 pt, co jest dolną granicą czytelności; nigdy nie rysuj mniejszego
+  tekstu. Trzymaj każdy element wewnątrz viewBox: Chrome ucina na jego
+  krawędzi bez ostrzeżenia.
+- Używaj tylko klas SVG z template'u (`box`, `wash`, `edge`, `dashed`,
+  `boxlabel`, `edgelabel`), żeby figures dziedziczyły kolory (inks) dokumentu.
+  Nie dodawaj własnych kolorów i nigdy nie pozwól, żeby sam kolor niósł
+  znaczenie: strona może zostać wydrukowana albo przeczytana w skali szarości.
+- Groty strzałek pochodzą z `<marker>` zdefiniowanego we własnym `<defs>`
+  danego figure, z id unikalnym w całym dokumencie (`arrow-f1`, `arrow-f2`,
+  ...). Zduplikowane id markerów w różnych inline SVG wskazują wszystkie na
+  pierwszy z nich i psują kolejne figures.
+- Gdy style linii różnią się znaczeniem (np. ciągła linia IPC kontra
+  przerywany transfer wymagający zgody), dodaj mały wiersz legendy wewnątrz
+  SVG, tekstem `edgelabel`.
+- Budżet: figure ma najwyżej pół strony wysokości; `break-inside: avoid-page`
+  z template'u trzyma go na jednej stronie, więc za wysoki figure wymusza
+  podział strony i marnuje papier. Zamiast tego podziel za wysoki diagram na
+  dwa figures.
 
-## Annotation contract
+## Kontrakt adnotacji (annotation contract)
 
-The legend at the bottom of `assets/template.html` is the single authoritative
-statement of the mark contract. Keep it in every export, unchanged:
-`ipad-review-import` reads the contract off the document's own last page.
+Legenda na dole `assets/template.html` to jedyne autorytatywne sformułowanie
+kontraktu oznaczeń. Zachowaj ją w każdym eksporcie bez zmian:
+`ipad-review-import` odczytuje kontrakt z ostatniej strony samego dokumentu.
 
-## Acceptance criteria
+## Kryteria akceptacji (acceptance criteria)
 
-- A PDF exists in `$INBOX` and in `$ARCHIVE` with the same name, at the
-  length its register needs: brief for a change summary, exhaustive for a
-  requested deep dive, padded in neither.
-- Every numbered decision names its forcing constraint and its trade-off,
-  and every cap it touches appears with the measured value, the headroom and
-  the at-cap behavior.
-- Decisions that wait on the reader are marked "Open, yours:" in place; the
-  document ends with the body, not a questions section.
-- Every concept with structure is an inline SVG figure following the Diagrams
-  rules; no ASCII-art diagram appears in the PDF.
-- The layout check of step 4 ran, including the SVG checks; pages it could
-  not render are named in the final message.
-- The final message names the file and the iPad annotation steps.
+- PDF istnieje w `$INBOX` i w `$ARCHIVE` pod tą samą nazwą, o długości, jakiej
+  wymaga jego rejestr: krótki dla change summary, wyczerpujący dla zamówionego
+  deep dive, w żadnym z nich bez sztucznego wypełniania.
+- Treść PDF-a jest po polsku z angielskimi wstawkami, a kod nie jest
+  tłumaczony.
+- Każda numerowana decyzja nazywa swój wymuszający constraint i swój
+  trade-off, a każdy limit, którego dotyczy, pojawia się ze zmierzoną
+  wartością, headroomem i zachowaniem po osiągnięciu limitu.
+- Decyzje czekające na czytelnika są oznaczone na miejscu leadem
+  „Otwarte, twoja decyzja:”; dokument kończy się treścią, a nie sekcją pytań.
+- Każde pojęcie o strukturze to inline SVG figure zgodny z regułami z sekcji
+  Diagramy; w PDF-ie nie ma diagramu w ASCII-art.
+- Check layoutu z kroku 4 został wykonany, łącznie z checkami SVG; strony,
+  których nie dało się wyrenderować, są wymienione w końcowej wiadomości.
+- Końcowa wiadomość nazywa plik i podaje kroki adnotacji na iPadzie.

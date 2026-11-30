@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="en">
+<html lang="pl">
 <head>
 <meta charset="utf-8">
-<title>Replace: decision-set title</title>
+<title>Zastąp: tytuł zestawu decyzji</title>
 <style>
   /* Print geometry. Chrome honors @page in --print-to-pdf. */
   @page { size: A4; margin: 16mm 20mm 18mm 19mm; }
@@ -149,45 +149,46 @@
 <body>
 <main>
   <header>
-    <span><span class="dot"></span>REPLACE: project &middot; document kind</span>
-    <span>REPLACE: repo or trail URL, plain text</span>
+    <span><span class="dot"></span>ZASTĄP: projekt &middot; rodzaj dokumentu</span>
+    <span>ZASTĄP: URL repo albo traila, zwykły tekst</span>
   </header>
 
-  <h1>Replace with the decision-set title</h1>
+  <h1>Zastąp tytułem zestawu decyzji</h1>
   <div class="meta">
-    <span>REPLACE: date</span>
-    <span>REPLACE: repo @ branch</span>
-    <span>REPLACE: short SHA</span>
-    <span>REPLACE: author</span>
+    <span>ZASTĄP: data</span>
+    <span>ZASTĄP: repo @ branch</span>
+    <span>ZASTĄP: krótki SHA</span>
+    <span>ZASTĄP: autor</span>
   </div>
 
-  <h2>Summary</h2>
-  <p>At most six sentences: what changed or is proposed, and why it matters to
-  the reader. Replace this paragraph.</p>
+  <h2>Podsumowanie</h2>
+  <p>Najwyżej sześć zdań: co się zmieniło lub co jest proponowane i dlaczego ma
+  to znaczenie dla czytelnika. Zastąp ten akapit.</p>
 
-  <!-- Body sections: keep the component styles, replace all content.
-       Use <ol class="points"> for decisions: bold lead sentence, then detail. -->
-  <h2>Replace: first body section</h2>
+  <!-- Sekcje treści: zachowaj style komponentów, zastąp całą treść.
+       Do decyzji używaj <ol class="points">: pogrubiony lead, potem szczegóły. -->
+  <h2>Zastąp: pierwsza sekcja treści</h2>
   <ol class="points">
-    <li><strong>Bold lead naming the decision.</strong> One to three plain
-    sentences of consequence and rationale.</li>
-    <li><strong>Second decision.</strong> Code only where the decision lives in
-    code:
+    <li><strong>Pogrubiony lead, który nazywa decyzję.</strong> Od jednego do
+    trzech prostych zdań o konsekwencjach i uzasadnieniu.</li>
+    <li><strong>Druga decyzja.</strong> Kod tylko tam, gdzie decyzja żyje
+    w kodzie:
     <pre><code><span class="cm">// Proposed: nothing to set up</span>
 import {Alert} from 'react-native';</code></pre></li>
   </ol>
 
-  <!-- Optional comparison table -->
+  <!-- Opcjonalna tabela porównawcza -->
   <table>
-    <tr><th>Layer</th><th>Example</th><th>When</th></tr>
-    <tr><td>Replace</td><td><code>Replace</code></td><td>Replace</td></tr>
+    <tr><th>Warstwa</th><th>Przykład</th><th>Kiedy</th></tr>
+    <tr><td>Zastąp</td><td><code>Zastąp</code></td><td>Zastąp</td></tr>
   </table>
 
-  <!-- Diagrams: inline SVG per the skill's Diagrams rules. Minimal example;
-       marker ids must be unique per document (arrow-f1, arrow-f2, ...). -->
+  <!-- Diagramy: inline SVG zgodnie z regułami z sekcji Diagramy w skillu.
+       Minimalny przykład; id markerów muszą być unikalne w dokumencie
+       (arrow-f1, arrow-f2, ...). -->
   <figure class="diagram">
     <svg viewBox="0 0 700 110" width="100%" role="img"
-         aria-label="Replace: what the diagram shows">
+         aria-label="Zastąp: co pokazuje diagram">
       <defs>
         <marker id="arrow-f1" viewBox="0 0 8 8" refX="7" refY="4"
                 markerWidth="7" markerHeight="7" orient="auto">
@@ -195,22 +196,22 @@ import {Alert} from 'react-native';</code></pre></li>
         </marker>
       </defs>
       <rect class="box" x="20" y="30" width="190" height="50" rx="6"/>
-      <text class="boxlabel" x="115" y="59" text-anchor="middle">Replace: source</text>
+      <text class="boxlabel" x="115" y="59" text-anchor="middle">Zastąp: źródło</text>
       <path class="edge" d="M210 55 H 482" marker-end="url(#arrow-f1)"/>
-      <text class="edgelabel" x="348" y="47" text-anchor="middle">replace: what flows</text>
+      <text class="edgelabel" x="348" y="47" text-anchor="middle">zastąp: co przepływa</text>
       <rect class="box" x="490" y="30" width="190" height="50" rx="6"/>
-      <text class="boxlabel" x="585" y="59" text-anchor="middle">Replace: sink</text>
+      <text class="boxlabel" x="585" y="59" text-anchor="middle">Zastąp: odbiorca</text>
     </svg>
-    <figcaption>Figure 1. Replace: one sentence naming what to see.</figcaption>
+    <figcaption>Rysunek 1. Zastąp: jedno zdanie o tym, co czytelnik ma tu zobaczyć.</figcaption>
   </figure>
 
   <div class="legend">
-    Mark anywhere with the Pencil. Cross-out or &#10007; rejects an item &middot;
-    &#10003; approves it as is &middot; underline or circle plus a margin note
-    means change it as the note says &middot; ? in the margin asks for an
-    explanation without a change &middot; writing in a question&rsquo;s ruled
-    space is the decision for that question. Open in Files, tap the Markup
-    pencil, write, tap Done; it syncs back by itself.
+    Oznaczaj Pencilem w dowolnym miejscu. Przekreślenie lub &#10007; odrzuca punkt
+    &middot; &#10003; akceptuje go bez zmian &middot; podkreślenie lub kółko
+    plus notatka na marginesie znaczy: zmień zgodnie z notatką &middot; ? na
+    marginesie prosi o wyjaśnienie bez zmiany &middot; odpowiedź wpisana
+    w liniowane miejsce pytania jest decyzją w tej sprawie. Otwórz w Files,
+    stuknij ołówek Markup, pisz, stuknij Done; plik sam się zsynchronizuje.
   </div>
 </main>
 </body>
