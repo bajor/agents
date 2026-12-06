@@ -65,6 +65,11 @@
     break-after: avoid-page;
   }
   p { margin: 0 0 8pt; }
+  .review-block {
+    break-inside: avoid-page;
+    padding-bottom: 12mm;
+  }
+  .review-block > :last-child { margin-bottom: 0; }
   pre {
     background: var(--wash);
     border: 0.4pt solid var(--rule);
@@ -113,9 +118,6 @@
     fill: var(--muted);
   }
   svg marker path { fill: var(--ink); }
-  ol.points { padding-left: 1.3em; margin: 8pt 0; }
-  ol.points > li { margin-bottom: 8pt; }
-  ol.points > li > strong { letter-spacing: 0.005em; }
   table {
     width: 100%;
     border-collapse: collapse;
@@ -136,7 +138,8 @@
     color: var(--muted);
   }
   .legend {
-    margin-top: 30pt;
+    break-inside: avoid-page;
+    margin-top: 8pt;
     padding-top: 8pt;
     border-top: 0.4pt solid var(--rule);
     font-family: -apple-system, 'Helvetica Neue', Helvetica, sans-serif;
@@ -162,31 +165,39 @@
   </div>
 
   <h2>Podsumowanie</h2>
-  <p>Najwyżej sześć zdań: co się zmieniło lub co jest proponowane i dlaczego ma
-  to znaczenie dla czytelnika. Zastąp ten akapit.</p>
+  <div class="review-block">
+    <p>Zastąp krótkim podsumowaniem zmian i ich znaczenia dla czytelnika.</p>
+  </div>
 
-  <!-- Sekcje treści: zachowaj style komponentów, zastąp całą treść.
-       Do decyzji używaj <ol class="points">: pogrubiony lead, potem szczegóły. -->
-  <h2>Zastąp: pierwsza sekcja treści</h2>
-  <ol class="points">
-    <li><strong>Pogrubiony lead, który nazywa decyzję.</strong> Od jednego do
-    trzech prostych zdań o konsekwencjach i uzasadnieniu.</li>
-    <li><strong>Druga decyzja.</strong> Kod tylko tam, gdzie decyzja żyje
-    w kodzie:
-    <pre><code><span class="cm">// Proposed: nothing to set up</span>
-import {Alert} from 'react-native';</code></pre></li>
-  </ol>
+  <section>
+    <h2>1. Zastąp nazwą pierwszego konceptu</h2>
+    <div class="review-block">
+      <p>Zastąp akapitem o pierwszej decyzji i jej uzasadnieniu.</p>
+    </div>
+    <div class="review-block">
+      <p>Zastąp osobnym akapitem o konsekwencjach tej decyzji.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>2. Zastąp nazwą następnego konceptu</h2>
+    <div class="review-block">
+      <p>Zastąp akapitem o drugim koncepcie.</p>
+    </div>
 
   <!-- Opcjonalna tabela porównawcza -->
-  <table>
-    <tr><th>Warstwa</th><th>Przykład</th><th>Kiedy</th></tr>
-    <tr><td>Zastąp</td><td><code>Zastąp</code></td><td>Zastąp</td></tr>
-  </table>
+    <div class="review-block">
+      <table>
+        <tr><th>Warstwa</th><th>Przykład</th><th>Kiedy</th></tr>
+        <tr><td>Zastąp</td><td><code>Zastąp</code></td><td>Zastąp</td></tr>
+      </table>
+    </div>
 
   <!-- Diagramy: inline SVG zgodnie z regułami z sekcji Diagramy w skillu.
        Minimalny przykład; id markerów muszą być unikalne w dokumencie
        (arrow-f1, arrow-f2, ...). -->
-  <figure class="diagram">
+    <div class="review-block">
+      <figure class="diagram">
     <svg viewBox="0 0 700 110" width="100%" role="img"
          aria-label="Zastąp: co pokazuje diagram">
       <defs>
@@ -203,14 +214,17 @@ import {Alert} from 'react-native';</code></pre></li>
       <text class="boxlabel" x="585" y="59" text-anchor="middle">Zastąp: odbiorca</text>
     </svg>
     <figcaption>Rysunek 1. Zastąp: jedno zdanie o tym, co czytelnik ma tu zobaczyć.</figcaption>
-  </figure>
+      </figure>
+    </div>
+  </section>
 
   <div class="legend">
-    Oznaczaj Pencilem w dowolnym miejscu. Przekreślenie lub &#10007; odrzuca punkt
+    Pisz Pencilem w wolnym miejscu pod akapitem albo na marginesie. Możesz użyć
+    dowolnego koloru. Przekreślenie lub &#10007; odrzuca punkt
     &middot; &#10003; akceptuje go bez zmian &middot; podkreślenie lub kółko
     plus notatka na marginesie znaczy: zmień zgodnie z notatką &middot; ? na
     marginesie prosi o wyjaśnienie bez zmiany &middot; odpowiedź wpisana
-    w liniowane miejsce pytania jest decyzją w tej sprawie. Otwórz w Files,
+    pod „Otwarte, twoja decyzja” jest decyzją w tej sprawie. Otwórz w Files,
     stuknij ołówek Markup, pisz, stuknij Done; plik sam się zsynchronizuje.
   </div>
 </main>

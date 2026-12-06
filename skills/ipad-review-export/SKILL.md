@@ -45,12 +45,18 @@ NAME="$(date +%Y-%m-%d-%H%M)-<slug>"   # <slug>: krótki temat w kebab-case
      z kodu nie tłumacz.
    - Tytuł nazywa zestaw decyzji, a nie nazwę brancha.
    - Linia meta: data, repozytorium i branch, krótki SHA commita, autor.
-   - Sekcja „Podsumowanie”: najwyżej sześć zdań o tym, co się zmieniło
-     i dlaczego ma to znaczenie.
-   - Treść (body): decyzje jako numerowane punkty, każdy z pogrubionym zdaniem
-     otwierającym (lead); fragmenty kodu tylko tam, gdzie decyzja żyje
-     w kodzie, tabele tylko dla porównań, które da się rozpisać punkt po punkcie
-     (enumerable).
+   - Rozpisz kolejność konceptów przed redakcją. W podsumowaniu użyj najwyżej
+     sześciu zdań o tym, co się zmieniło i dlaczego. Potem przedstaw po jednym
+     koncepcie na sekcję z numerowanym nagłówkiem, np. „1. Zapis wersji”
+     i „2. Odzyskiwanie po błędzie”. Wyjaśnij każdy koncept w krótkich
+     akapitach, po jednej myśli na akapit. Umieść kod, tabelę lub diagram obok
+     wyjaśnienia, którego dotyczy.
+   - Każdy akapit (także w podsumowaniu) oraz każdy samodzielny blok kodu,
+     tabelę i diagram umieść w osobnym `<div class="review-block">`.
+     Template dodaje pod blokiem puste miejsce na kilka linii pisma. Zostaw
+     je także po ostatnim bloku każdego konceptu. Przy podziale strony
+     trzymaj blok razem z jego miejscem na notatki. Jeśli blok jest za długi,
+     podziel jego treść na krótsze bloki.
    - Głębia: każda decyzja zapisuje prozą i w tej kolejności: (a) constraint,
      który ją wymusza: regułę platformy, zmierzoną liczbę albo wymaganie
      właściciela, nazwane razem z liczbą; (b) trade-off: z czego wybór
@@ -71,10 +77,9 @@ NAME="$(date +%Y-%m-%d-%H%M)-<slug>"   # <slug>: krótki temat w kebab-case
      PDF-a. W deep dive limit, na który działa zmierzona presja, zasługuje na
      figure z paskiem budżetu (budget bar), który pokazuje zużycie względem
      tego, co zostało.
-   - Bez końcowej sekcji pytań. Decyzja, która czeka na czytelnika, jest
-     punktem w treści tam, gdzie pasuje, i zaczyna się pogrubionym leadem
-     „Otwarte, twoja decyzja:”; czytelnik odpowiada na marginesie zgodnie
-     z legendą oznaczeń.
+   - Umieść decyzję czekającą na czytelnika w sekcji, której dotyczy. Zacznij
+     akapit od pogrubionego „Otwarte, twoja decyzja:”. Puste miejsce pod tym
+     akapitem służy na odpowiedź.
    Oczekiwany wynik: poprawny plik HTML. Porażka: nie przewiduje się żadnej.
 
 3. **Wydrukuj PDF headless Chrome'em.** Wykonawca: agent, Bash:
@@ -108,6 +113,8 @@ NAME="$(date +%Y-%m-%d-%H%M)-<slug>"   # <slug>: krótki temat w kebab-case
    osieroconego nagłówka na dole strony, bloki kodu są całe, a każda SVG figure
    jest kompletna: żadna etykieta nie jest ucięta na krawędzi viewBox, groty
    strzałek są na miejscu, a podpis jest na tej samej stronie co jego figure.
+   Sprawdź też, czy po każdym bloku treści zostało puste miejsce na notatki
+   na tej samej stronie, w tym po ostatnim bloku przed podziałem strony.
    Strona, której nic nie zdołało wyrenderować, zostaje niesprawdzona; wymień
    ją w końcowej wiadomości. Porażka: popraw HTML i powtórz kroki 3 i 4 jeden
    raz.
@@ -181,7 +188,9 @@ kontraktu oznaczeń. Zachowaj ją w każdym eksporcie bez zmian:
   deep dive, w żadnym z nich bez sztucznego wypełniania.
 - Treść PDF-a jest po polsku z angielskimi wstawkami, a kod nie jest
   tłumaczony.
-- Każda numerowana decyzja nazywa swój wymuszający constraint i swój
+- Każdy koncept ma osobną numerowaną sekcję. Pod każdym akapitem i blokiem
+  treści jest miejsce na odręczną notatkę na tej samej stronie.
+- Każda decyzja nazywa swój wymuszający constraint i swój
   trade-off, a każdy limit, którego dotyczy, pojawia się ze zmierzoną
   wartością, headroomem i zachowaniem po osiągnięciu limitu.
 - Decyzje czekające na czytelnika są oznaczone na miejscu leadem
