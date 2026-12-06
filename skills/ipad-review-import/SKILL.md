@@ -6,9 +6,9 @@ description: Use when the user has annotated a review PDF on their iPad with an 
 # ipad-review-import
 
 Fetch the Pencil-annotated PDF from the iCloud Drive handoff folder, read the
-handwriting from page images, turn every mark into an explicit instruction,
-then carry those instructions out. The agent's own vision does the handwriting
-reading; the bundled script only locates and rasterizes the marks.
+handwriting and drawings from page images in any ink color, then carry out
+actionable findings. Read the marks visually. The bundled script locates
+annotations and renders the page images.
 
 Scope: macOS with iCloud Drive enabled and `python3` available. First run
 creates a virtualenv and downloads PyMuPDF from PyPI, which needs network
@@ -36,8 +36,10 @@ SCRATCH="$(mktemp -d)"                              # all temporary files go her
    `brctl download "$INBOX/<file>"`, wait a few seconds, and copy again.
    Several PDFs with none named by the user: a newer unannotated export can
    outrank the annotated one, so run step 3 on each candidate, newest first,
-   and take the first that shows marks; when none does, ask the user which
-   file to process. Expected result: a local PDF larger than zero bytes.
+   and take the first that shows marks. If step 3 finds none, inspect the
+   candidate using step 4 unless it is byte-for-byte identical to its clean
+   copy. When no candidate shows marks, ask the user which file to process.
+   Expected result: a local PDF larger than zero bytes.
    Failure: no PDFs in `$INBOX`, tell the user nothing has arrived from the
    iPad yet and stop.
 
@@ -64,7 +66,8 @@ SCRATCH="$(mktemp -d)"                              # all temporary files go her
    without `.pdf` is the longest prefix of the annotated file's name without
    `.pdf`; comparing stems is what matches iCloud conflict copies, which get
    their suffix inserted before the extension, as in `plan 2.pdf`. Skip the
-   diff when nothing matches. Expected result: a set of marked pages.
+   diff when nothing matches. Use the union of `annotated_pages` and
+   `changed_pages` to identify pages that need close inspection.
    Failure: the script exits nonzero; read its stderr, it names the cause.
 
 4. **Rasterize and read.** Actor: agent, Bash then image reading:
@@ -73,19 +76,24 @@ SCRATCH="$(mktemp -d)"                              # all temporary files go her
    "$PY" "$SKILL_DIR/scripts/pdf_pages.py" render "$SCRATCH/<file>.pdf" "$SCRATCH/pages" --dpi 150
    ```
 
-   Read every rendered page image when the document has 12 pages or fewer.
-   For a longer document, render and read only the marked pages from step 3
-   plus the first page, by passing `--pages` (for example `--pages 1,17,23`)
-   instead of rasterizing everything. Some iPad apps flatten ink into the page
-   image, so an empty annotation list never proves an unmarked document; the
-   diff and your own eyes decide. For a mark too small to read, re-render that
-   page alone with `--dpi 300` and read it again.
+   Inspect every page in color, including the last page for its legend. For a
+   long PDF, use `--pages` to work through batches such as `1-10` and `11-20`.
+   Scan the margins, blank spaces after paragraphs, diagrams, and printed
+   text for marks. Read light ink and mixed-color marks as well as dark ink.
+   Some iPad apps flatten ink into the page, where it has no annotation
+   object. Check every page even when `info` or `diff` finds no marks.
+   For a small, faint, or overlapping mark, render the page at `--dpi 300`
+   and inspect the marked region at full size. If a clean copy is available,
+   compare the same region to distinguish ink from printed content.
 
 5. **Transcribe into findings.** Actor: agent. Produce a numbered list, one
-   entry per visible mark; a single annotation object may hold several separate
-   strokes, split them. Each entry: page number, the printed text the mark
-   anchors to (quoted), the handwriting transcribed verbatim, and the
-   interpretation. The interpretation contract is the legend
+   entry per distinct note, symbol, or drawing. Group strokes that make up
+   one note even if the ink color changes. Record the page number, quote the
+   nearby printed text or locate the mark on the page, transcribe the words
+   verbatim, and describe any drawing or symbol and its interpretation.
+   Include standalone notes in the blank space below a paragraph. For example,
+   a blue arrow and yellow “dopisz limit” pointing to the same sentence form
+   one finding with the quoted sentence as its anchor. The legend
    `ipad-review-export` prints on the document's own last page; read it off
    the rendered page and apply it as written. A document with no legend: ask
    the user what their marks mean instead of assuming a contract.
@@ -114,8 +122,9 @@ SCRATCH="$(mktemp -d)"                              # all temporary files go her
 
 ## Acceptance criteria
 
-- Every rendered marked page was actually read; no finding was fabricated.
-- Each finding has page, anchor quote, verbatim transcription, interpretation,
-  and disposition.
+- Every page was inspected in color. The report includes visible notes,
+  symbols, and drawings wherever the user placed them, in any ink color.
+- Each finding has a page, a quote or location, a verbatim transcription of
+  any handwriting, a description of any drawing, and a disposition.
 - Actionable findings are applied; unclear ones are questions, not guesses.
 - The processed PDF sits in `$INBOX/processed/`, not deleted.
