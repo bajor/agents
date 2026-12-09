@@ -241,7 +241,8 @@ wydanego zachowania (shipped behavior) albo zewnętrznych konsumentów. Skrót
 
 Verification skill sprawdza poprawność, bezpieczeństwo lub zgodność
 (compliance); należą do nich też skille do review i audytu. Skill ma
-zastosowanie, gdy jego udokumentowany zakres obejmuje zmianę. Zmiany
+zastosowanie, gdy jego udokumentowany zakres obejmuje zmianę. Skille do
+ogólnego code review mają zastosowanie tylko powyżej progu z sekcji 9. Zmiany
 dokumentacji wymagają checków dokumentacji, a nie niepowiązanych checków
 aplikacji.
 
@@ -315,14 +316,31 @@ aplikacji.
    `entire trail create --title "..." --body "..." --json`. Użyj istniejącego
    traila, gdy kontynuujesz jego intencję. Po częściowej porażce sprawdź stan
    przed ponowną próbą, żeby uniknąć zduplikowanych traili.
-6. Wykonaj review z sekcji 9, napraw findings, zweryfikuj i zrób push.
+6. Jeśli zmiana spełnia próg z sekcji 9, wykonaj review, napraw findings,
+   zweryfikuj i zrób push.
 
 ## 9. Code review
 
-Po utworzeniu PR-a uruchom świeżą sesję Claude i wykonaj `/review` z linkiem do
-PR-a. Napraw findings, uruchom ponownie odpowiednie checki i zrób push. Powtórz
-review po istotnych zmianach. Jeśli narzędzie do review jest niedostępne, zgłoś
-to wprost.
+Review po publikacji wykonuj tylko przy dużych zmianach, gdzie niezależne
+spojrzenie realnie zmniejsza ryzyko. Zmiana jest duża, gdy spełnia co najmniej
+jeden warunek:
+
+* wymaga plan mode według sekcji 4 (refaktor wielu plików, zmiana w wielu
+  komponentach, badanie buga albo praca na ponad 30 minut);
+* diff ma ponad 300 ręcznie zmienionych linii;
+* dotyka bezpieczeństwa, uwierzytelniania, migracji zapisanych danych,
+  współbieżności albo publicznego API.
+
+Przykład: poprawka w dokumentacji albo fix w jednym pliku z regression testem.
+Wynik: bez review, merge po przejściu lokalnego gate'u i CI. Przykład: zmiana
+schematu bazy z migracją. Wynik: review i merge dopiero po rozwiązaniu
+findings. Przy małej zmianie zapisz w opisie PR-a jednym zdaniem, że review
+pominięto i dlaczego. Review wykonaj zawsze, gdy użytkownik o nie poprosi.
+
+Przy dużej zmianie po utworzeniu PR-a uruchom świeżą sesję Claude i wykonaj
+`/review` z linkiem do PR-a. Napraw findings, uruchom ponownie odpowiednie
+checki i zrób push. Powtórz review po istotnych zmianach. Jeśli narzędzie do
+review jest niedostępne, zgłoś to wprost.
 
 Przy review w Entire daj reviewerowi URL traila i branch. Przed publikowaniem
 lub rozwiązywaniem findings przeczytaj `entire agent-help trail finding`.
@@ -375,4 +393,4 @@ uploadach.
 * [ ] Testy wykrywają prawdziwe awarie. Lokalny gate i uzasadnione hooki przeszły przed pushem.
 * [ ] Pasujące verification skills zostały uruchomione bez nierozwiązanych findings w zakresie (sekcje 7 i 9).
 * [ ] Każdy PR mieści się w 15-minutowym budżecie.
-* [ ] Zmiany są zacommitowane na świeżym branchu, wypushowane i zgłoszone jako PR, który przeszedł review.
+* [ ] Zmiany są zacommitowane na świeżym branchu, wypushowane i zgłoszone jako PR. Duże zmiany (sekcja 9) przeszły review.
