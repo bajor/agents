@@ -292,12 +292,6 @@ aplikacji.
   gate'y przez `--dry-run --json`, a potem uruchom `entire trail merge` dla
   wybranej change. Nie wymyślaj flagi `--rebase` i nie omijaj gate'ów przez
   `--force`.
-* Artefakty Raccoon (wyjaśnienia, diagramy, skopiowane źródła z Gita) twórz tylko
-  na wyraźną prośbę i tylko na autoryzowanym branchu PR-a. Używaj układu
-  `raccoon-artifacts/catalog.json` i `raccoon-artifacts/pr-N/` ze skilla
-  Raccoon. Przypnij (pin) SHA przeglądanego źródła i commituj artefakty osobno od
-  zmian w źródle. Generuj je ponownie po każdej zmianie źródła lub rebase.
-  Prywatny profil trzymaj w `~/.config/raccoon/READER.md`, poza repozytorium.
 
 ### Delivery workflow
 
