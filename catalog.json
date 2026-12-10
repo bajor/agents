@@ -1072,6 +1072,20 @@
       ]
     },
     {
+      "name": "simplicity-and-reuse",
+      "original_name": "simplicity-and-reuse",
+      "path": "skills/simplicity-and-reuse",
+      "sha256": "ba7c-9467-e92f-aedb-9b89-7d8f-06a0-fea2-1e8d-caaf-8b08-a48c-bde4-7079-749b-9871",
+      "sources": [
+        {
+          "name": "skills",
+          "path": "skills/simplicity-and-reuse",
+          "origin": "https://github.com/bajor/skills",
+          "revision": null
+        }
+      ]
+    },
+    {
       "name": "statechart",
       "original_name": "statechart",
       "path": "skills/statechart",
