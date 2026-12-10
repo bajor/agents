@@ -48,18 +48,20 @@ python3 <skill-dir>/scripts/inspect_diff.py doctor --repo . --base main
 ```
 
 Expected output: `[doctor] OK (errors=0)`. If `doctor` fails (missing base ref,
-detached unreachable history, or unreadable changed file), stop and report
-`BLOCKED`. Never pass a review when scope extraction fails or a changed file
+invalid option combination, detached unreachable history, or an unreadable
+changed file), stop and report `BLOCKED`. Valid binary assets (such as images
+or archives) are recorded as `binary` in `scope.json` without blocking
+`doctor`. Never pass a review when scope extraction fails or a changed file
 cannot be read.
 
 ## Drive
 
-Run `scope` first, read every discovered `AGENTS.md` (repository root and any
-nested `AGENTS.md` in touched directories) to obtain repository-specific limits
-(file length, function length, nesting depth, naming, and typing rules), and
-confirm you have the user request and acceptance criteria for the change.
-Missing request/acceptance context or an unreadable changed file produces
-`BLOCKED`.
+Run `doctor` and `scope` first, read every discovered `AGENTS.md` (repository
+root and any nested `AGENTS.md` in touched directories) to obtain
+repository-specific limits (file length, function length, nesting depth,
+naming, and typing rules), and confirm you have the user request and acceptance
+criteria for the change. Missing request/acceptance context or an unreadable
+changed file produces `BLOCKED`.
 
 Walk the three verification maps in [features/README.md](features/README.md)
 against the diff and every touched file:
