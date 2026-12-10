@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import re
@@ -11,6 +10,8 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+
+from catalog_helpers import compute_grouped_tree_sha256
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SKILL_DIR = REPO_ROOT / "skills" / "simplicity-and-reuse"
@@ -119,18 +120,6 @@ NESTED_ELSE_TS_FIXTURE = (
     "  return 0;\n"
     "}\n"
 )
-
-
-def compute_grouped_tree_sha256(skill_dir: Path) -> str:
-    digest = hashlib.sha256()
-    for path in sorted(p for p in skill_dir.rglob("*") if p.is_file()):
-        rel = path.relative_to(skill_dir).as_posix()
-        digest.update(rel.encode("utf-8"))
-        digest.update(b"\x00")
-        digest.update(path.read_bytes())
-        digest.update(b"\x00")
-    hex_digest = digest.hexdigest()
-    return "-".join(hex_digest[i : i + 4] for i in range(0, len(hex_digest), 4))
 
 
 def git(repo: Path, *args: str) -> str:
