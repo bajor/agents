@@ -20,6 +20,7 @@ npx skills add bajor/skills
 - `skills/<name>/SKILL.md`: an installable agent skill and its supporting files.
 - `catalog.json`: source provenance and content hashes for every retained skill.
 - `LICENSES/pstack-MIT.txt`: license for imported pstack material.
+- `LICENSES/dimillian-skills-MIT.txt`: license for adapted `Dimillian/Skills` Apple verification material.
 
 When two source directories have byte-identical content, the collection stores
 one copy and records every source in `catalog.json`. When content differs, both
@@ -44,6 +45,8 @@ separately from installable skills and is not part of the skill provenance catal
   `b6f86623807c1d4e63a33f0f4d81f4a9a526ea93`
 - [`backnotprop/pstack`](https://github.com/backnotprop/pstack) at
   `4161d4ef5051574e825ffe70e2f43a2e49e4b3db`, licensed under MIT
+- [`Dimillian/Skills`](https://github.com/Dimillian/Skills) at
+  `05ba982bfeb0d77d3c97d4542b0ee15034d05f84`, licensed under MIT
 - Local managed skill directories: `$HOME/.agents/skills`, `$HOME/.claude/skills`, and
   `$HOME/.codex/skills`
 

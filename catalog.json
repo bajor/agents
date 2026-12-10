@@ -2,6 +2,116 @@
   "schema_version": 1,
   "skills": [
     {
+      "name": "apple-build-verify",
+      "original_name": "apple-build-verify",
+      "path": "skills/apple-build-verify",
+      "sha256": "9304-dd2a-5dd8-2efa-e25f-49f9-5b59-2022-ae38-af6e-4c15-3821-f0e8-022c-f10d-b8cc",
+      "sources": [
+        {
+          "name": "dimillian-skills",
+          "path": "ios-debugger-agent/SKILL.md",
+          "origin": "https://github.com/Dimillian/Skills",
+          "revision": "05ba982bfeb0d77d3c97d4542b0ee15034d05f84"
+        },
+        {
+          "name": "dimillian-skills",
+          "path": "macos-spm-app-packaging/SKILL.md",
+          "origin": "https://github.com/Dimillian/Skills",
+          "revision": "05ba982bfeb0d77d3c97d4542b0ee15034d05f84"
+        },
+        {
+          "name": "skills",
+          "path": "skills/apple-build-verify",
+          "origin": "https://github.com/bajor/skills",
+          "revision": null
+        }
+      ]
+    },
+    {
+      "name": "apple-debug",
+      "original_name": "apple-debug",
+      "path": "skills/apple-debug",
+      "sha256": "2f65-b8ac-9824-ccac-4d54-6a66-d796-cd4d-18c5-7d51-3d0f-5e1a-393e-9340-2a36-c32d",
+      "sources": [
+        {
+          "name": "dimillian-skills",
+          "path": "ios-debugger-agent/SKILL.md",
+          "origin": "https://github.com/Dimillian/Skills",
+          "revision": "05ba982bfeb0d77d3c97d4542b0ee15034d05f84"
+        },
+        {
+          "name": "dimillian-skills",
+          "path": "swift-concurrency-expert/SKILL.md",
+          "origin": "https://github.com/Dimillian/Skills",
+          "revision": "05ba982bfeb0d77d3c97d4542b0ee15034d05f84"
+        },
+        {
+          "name": "dimillian-skills",
+          "path": "swift-concurrency-expert/references/approachable-concurrency.md",
+          "origin": "https://github.com/Dimillian/Skills",
+          "revision": "05ba982bfeb0d77d3c97d4542b0ee15034d05f84"
+        },
+        {
+          "name": "skills",
+          "path": "skills/apple-debug",
+          "origin": "https://github.com/bajor/skills",
+          "revision": null
+        }
+      ]
+    },
+    {
+      "name": "apple-performance",
+      "original_name": "apple-performance",
+      "path": "skills/apple-performance",
+      "sha256": "686b-7397-fd19-af85-f75d-a574-1961-aeba-8f93-f792-1b04-0d9c-4784-9d4a-37ab-3fba",
+      "sources": [
+        {
+          "name": "dimillian-skills",
+          "path": "swiftui-performance-audit/SKILL.md",
+          "origin": "https://github.com/Dimillian/Skills",
+          "revision": "05ba982bfeb0d77d3c97d4542b0ee15034d05f84"
+        },
+        {
+          "name": "dimillian-skills",
+          "path": "swiftui-performance-audit/references/profiling-intake.md",
+          "origin": "https://github.com/Dimillian/Skills",
+          "revision": "05ba982bfeb0d77d3c97d4542b0ee15034d05f84"
+        },
+        {
+          "name": "dimillian-skills",
+          "path": "swiftui-performance-audit/references/report-template.md",
+          "origin": "https://github.com/Dimillian/Skills",
+          "revision": "05ba982bfeb0d77d3c97d4542b0ee15034d05f84"
+        },
+        {
+          "name": "skills",
+          "path": "skills/apple-performance",
+          "origin": "https://github.com/bajor/skills",
+          "revision": null
+        }
+      ]
+    },
+    {
+      "name": "apple-smoke-test",
+      "original_name": "apple-smoke-test",
+      "path": "skills/apple-smoke-test",
+      "sha256": "8272-6d51-96b9-34e1-57d0-0495-ac9f-ff1b-f356-ccbc-c249-d5b4-146e-a7db-2a84-721b",
+      "sources": [
+        {
+          "name": "dimillian-skills",
+          "path": "ios-debugger-agent/SKILL.md",
+          "origin": "https://github.com/Dimillian/Skills",
+          "revision": "05ba982bfeb0d77d3c97d4542b0ee15034d05f84"
+        },
+        {
+          "name": "skills",
+          "path": "skills/apple-smoke-test",
+          "origin": "https://github.com/bajor/skills",
+          "revision": null
+        }
+      ]
+    },
+    {
       "name": "architect",
       "original_name": "architect",
       "path": "skills/architect",
