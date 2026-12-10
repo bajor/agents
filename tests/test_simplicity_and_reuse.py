@@ -23,7 +23,6 @@ SECRET_OR_LOCAL_PATTERNS = (
     re.compile(r"C:\\\\Users\\\\"),
     re.compile(r"\b(?:ghp|gho|github_pat)_[A-Za-z0-9_]+\b"),
     re.compile(r"\bsk-[A-Za-z0-9]{16,}\b"),
-    re.compile(r"\bunpolar\b", re.IGNORECASE),
 )
 
 REQUIRED_SKILL_HEADINGS = (
@@ -76,6 +75,48 @@ TRY_CATCH_TS_FIXTURE = (
     "  } catch (err) {\n"
     "    recover(err);\n"
     "  }\n"
+    "}\n"
+)
+
+FLAT_ELSE_CHAIN_TS_FIXTURE = (
+    "export function classify(n: number): string {\n"
+    "  if (n < 0) {\n"
+    "    return 'neg';\n"
+    "  } else if (n === 0) {\n"
+    "    return 'zero';\n"
+    "  } else {\n"
+    "    return 'pos';\n"
+    "  }\n"
+    "}\n"
+)
+
+NESTED_ELSE_IF_TS_FIXTURE = (
+    "export function pick(a: boolean, b: boolean, items: number[], flag: boolean): number {\n"
+    "  if (a) {\n"
+    "    return 1;\n"
+    "  } else if (b) {\n"
+    "    for (const item of items) {\n"
+    "      if (flag && item > 0) {\n"
+    "        return item;\n"
+    "      }\n"
+    "    }\n"
+    "  }\n"
+    "  return 0;\n"
+    "}\n"
+)
+
+NESTED_ELSE_TS_FIXTURE = (
+    "export function fallback(a: boolean, items: number[], flag: boolean): number {\n"
+    "  if (a) {\n"
+    "    return 1;\n"
+    "  } else {\n"
+    "    for (const item of items) {\n"
+    "      if (flag && item > 0) {\n"
+    "        return item;\n"
+    "      }\n"
+    "    }\n"
+    "  }\n"
+    "  return 0;\n"
     "}\n"
 )
 
@@ -316,6 +357,49 @@ class InspectDiffScopeTest(unittest.TestCase):
             fn = payload["changed_files"][0]["functions"][0]
             self.assertEqual(fn["name"], "handle")
             self.assertEqual(fn["max_nesting"], 1)
+
+    def test_scope_counts_flat_if_else_if_else_chain_as_depth_one(self) -> None:
+        """@task-P00 B6: Given a flat if/else if/else chain in TypeScript, when scope runs, then max_nesting is 1."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = init_fixture_repo(root)
+            git(repo, "checkout", "-b", "ts-else-chain")
+            (repo / "src" / "chain.ts").write_text(FLAT_ELSE_CHAIN_TS_FIXTURE, encoding="utf-8")
+            git(repo, "add", "src/chain.ts")
+            git(repo, "commit", "-m", "Add flat if else chain")
+
+            payload = run_scope_json(repo, root / "proof")
+            fn = payload["changed_files"][0]["functions"][0]
+            self.assertEqual(fn["name"], "classify")
+            self.assertEqual(fn["max_nesting"], 1)
+
+    def test_scope_flags_deep_nesting_inside_else_if_branch(self) -> None:
+        """@task-P00 B6: Given nested for+if inside an else-if branch, when scope runs, then nesting_depth fires."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = init_fixture_repo(root)
+            git(repo, "checkout", "-b", "ts-nested-else-if")
+            (repo / "src" / "pick.ts").write_text(NESTED_ELSE_IF_TS_FIXTURE, encoding="utf-8")
+            git(repo, "add", "src/pick.ts")
+            git(repo, "commit", "-m", "Add nested else-if branch")
+
+            payload = run_scope_json(repo, root / "proof")
+            fn = payload["changed_files"][0]["functions"][0]
+            self.assertEqual(fn["max_nesting"], 3)
+
+    def test_scope_flags_deep_nesting_inside_else_branch(self) -> None:
+        """@task-P00 B6: Given nested for+if inside an else branch, when scope runs, then nesting_depth fires."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = init_fixture_repo(root)
+            git(repo, "checkout", "-b", "ts-nested-else")
+            (repo / "src" / "fallback.ts").write_text(NESTED_ELSE_TS_FIXTURE, encoding="utf-8")
+            git(repo, "add", "src/fallback.ts")
+            git(repo, "commit", "-m", "Add nested else branch")
+
+            payload = run_scope_json(repo, root / "proof")
+            fn = payload["changed_files"][0]["functions"][0]
+            self.assertEqual(fn["max_nesting"], 3)
 
     def test_scope_flags_function_exceeding_line_signal(self) -> None:
         """@task-P00 B6: Given a 35-line Python function, when scope runs, then function_line_count fires."""

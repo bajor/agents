@@ -71,7 +71,9 @@ BRACE_FUNC_RE = re.compile(
     r"(?:func|function|fn)\s+([A-Za-z_][A-Za-z0-9_]*)\b"
 )
 
-CONTROL_KEYWORD_RE = re.compile(r"\b(?:if|for|while|switch|catch|try|do|match)\b")
+CONTROL_KEYWORD_RE = re.compile(
+    r"\b(?:if|else|for|while|switch|catch|finally|try|do|match)\b"
+)
 
 
 @dataclass(frozen=True)
@@ -375,7 +377,7 @@ def _step_brace_line(
     depth -= leading
     while control_depths and depth < control_depths[-1]:
         control_depths.pop()
-    if opened and opens > 0 and CONTROL_KEYWORD_RE.search(line) and "else if" not in line:
+    if opened and opens > 0 and CONTROL_KEYWORD_RE.search(line):
         control_depths.append(depth + opens)
     current_nesting = len(control_depths)
     depth += opens - (closes - leading)
@@ -419,27 +421,61 @@ def analyze_source_functions(path: str, text: str) -> list[FunctionMetric]:
     return []
 
 
-def _parent_agents_md(repo: Path, rel_path: str) -> list[str]:
+def _repo_file_exists(
+    repo: Path, source_commit: str, rel_path: str, *, include_working_tree: bool
+) -> bool:
+    if include_working_tree:
+        return (repo / rel_path).is_file()
+    res = run_git(repo, ["cat-file", "-e", f"{source_commit}:{rel_path}"])
+    return res.returncode == 0
+
+
+def _parent_agents_md(
+    repo: Path, source_commit: str, rel_path: str, *, include_working_tree: bool
+) -> list[str]:
     matches: list[str] = []
     current = Path(rel_path).parent
     while str(current) not in ("", "."):
-        if (repo / current / "AGENTS.md").is_file():
-            matches.append((current / "AGENTS.md").as_posix())
+        candidate = (current / "AGENTS.md").as_posix()
+        if _repo_file_exists(
+            repo, source_commit, candidate, include_working_tree=include_working_tree
+        ):
+            matches.append(candidate)
         current = current.parent
     return matches
 
 
-def discover_agents_md(repo: Path, changed_paths: Sequence[str]) -> list[str]:
+def discover_agents_md(
+    repo: Path,
+    source_commit: str,
+    changed_paths: Sequence[str],
+    *,
+    include_working_tree: bool,
+) -> list[str]:
     found: set[str] = set()
-    if (repo / "AGENTS.md").is_file():
+    if _repo_file_exists(
+        repo, source_commit, "AGENTS.md", include_working_tree=include_working_tree
+    ):
         found.add("AGENTS.md")
     for rel in changed_paths:
-        found.update(_parent_agents_md(repo, rel))
+        found.update(
+            _parent_agents_md(
+                repo, source_commit, rel, include_working_tree=include_working_tree
+            )
+        )
     return sorted(found)
 
 
-def discover_manifests(repo: Path) -> list[str]:
-    return [name for name in MANIFEST_NAMES if (repo / name).is_file()]
+def discover_manifests(
+    repo: Path, source_commit: str, *, include_working_tree: bool
+) -> list[str]:
+    return [
+        name
+        for name in MANIFEST_NAMES
+        if _repo_file_exists(
+            repo, source_commit, name, include_working_tree=include_working_tree
+        )
+    ]
 
 
 def _function_signals(path: str, fn: FunctionMetric) -> list[dict[str, object]]:
@@ -507,13 +543,14 @@ def _inspect_entry(
     status: str,
     rel_path: str,
     stats: dict[str, tuple[int, int]],
+    *,
     include_working_tree: bool,
 ) -> tuple[ChangedFileRecord, dict[str, str] | None]:
     added, deleted = stats.get(rel_path, (0, 0))
     if status == "D":
         return _non_text_record(rel_path, status, added, deleted, "deleted"), None
     state, text, read_err = read_target_content(
-        root, source_commit, rel_path, include_working_tree
+        repo=root, source_commit=source_commit, rel_path=rel_path, include_working_tree=include_working_tree
     )
     if state != "text" or text is None:
         item = {"path": rel_path, "reason": read_err or "unreadable"} if state == "unreadable" else None
@@ -521,13 +558,8 @@ def _inspect_entry(
     total_lines = len(text.splitlines())
     effective_added = total_lines if status == "A" and rel_path not in stats else added
     return ChangedFileRecord(
-        path=rel_path,
-        status=status,
-        added_lines=effective_added,
-        deleted_lines=deleted,
-        content_state="text",
-        total_lines=total_lines,
-        functions=analyze_source_functions(rel_path, text),
+        path=rel_path, status=status, added_lines=effective_added, deleted_lines=deleted,
+        content_state="text", total_lines=total_lines, functions=analyze_source_functions(rel_path, text),
     ), None
 
 
@@ -536,13 +568,15 @@ def _inspect_all_entries(
     source_commit: str,
     entries: Sequence[tuple[str, str]],
     stats: dict[str, tuple[int, int]],
+    *,
     include_working_tree: bool,
 ) -> tuple[list[ChangedFileRecord], list[dict[str, str]]]:
     records: list[ChangedFileRecord] = []
     unreadable: list[dict[str, str]] = []
     for status, rel_path in entries:
         record, unreadable_item = _inspect_entry(
-            root, source_commit, status, rel_path, stats, include_working_tree
+            root=root, source_commit=source_commit, status=status, rel_path=rel_path,
+            stats=stats, include_working_tree=include_working_tree,
         )
         records.append(record)
         if unreadable_item is not None:
@@ -550,8 +584,32 @@ def _inspect_all_entries(
     return records, unreadable
 
 
+def _assemble_scope_payload(
+    root: Path,
+    commits: dict[str, object],
+    records: Sequence[ChangedFileRecord],
+    unreadable: Sequence[dict[str, str]],
+    *,
+    include_working_tree: bool,
+) -> dict[str, object]:
+    source_commit = str(commits["source_commit"])
+    return {
+        **commits,
+        "include_working_tree": include_working_tree,
+        "agents_md_files": discover_agents_md(
+            root, source_commit, [r.path for r in records], include_working_tree=include_working_tree
+        ),
+        "dependency_manifests": discover_manifests(
+            root, source_commit, include_working_tree=include_working_tree
+        ),
+        "changed_files": [asdict(r) for r in records],
+        "unreadable_files": list(unreadable),
+        "readability_signals": collect_readability_signals(records),
+    }
+
+
 def build_scope(
-    repo: Path, requested_base: str | None, head_ref: str, include_working_tree: bool
+    repo: Path, requested_base: str | None, head_ref: str, *, include_working_tree: bool
 ) -> tuple[dict[str, object] | None, list[str]]:
     if include_working_tree and head_ref != "HEAD":
         return None, ["--include-working-tree requires --head HEAD"]
@@ -563,22 +621,18 @@ def build_scope(
         return None, [err or "Failed to resolve commits"]
     source_commit = str(commits["source_commit"])
     entries, stats, diff_err = collect_diff_entries(
-        root, str(commits["base_commit"]), source_commit, include_working_tree
+        repo=root, base_commit=str(commits["base_commit"]),
+        source_commit=source_commit, include_working_tree=include_working_tree,
     )
     if diff_err is not None:
         return None, [diff_err]
     records, unreadable = _inspect_all_entries(
-        root, source_commit, entries, stats, include_working_tree
+        root=root, source_commit=source_commit, entries=entries,
+        stats=stats, include_working_tree=include_working_tree,
     )
-    return {
-        **commits,
-        "include_working_tree": include_working_tree,
-        "agents_md_files": discover_agents_md(root, [r.path for r in records]),
-        "dependency_manifests": discover_manifests(root),
-        "changed_files": [asdict(r) for r in records],
-        "unreadable_files": unreadable,
-        "readability_signals": collect_readability_signals(records),
-    }, []
+    return _assemble_scope_payload(
+        root, commits, records, unreadable, include_working_tree=include_working_tree
+    ), []
 
 
 def _unreadable_errors(payload: dict[str, object] | None) -> list[str]:
@@ -592,7 +646,10 @@ def _unreadable_errors(payload: dict[str, object] | None) -> list[str]:
 
 def cmd_doctor(args: argparse.Namespace) -> int:
     payload, errors = build_scope(
-        Path(args.repo), args.base, args.head, args.include_working_tree
+        repo=Path(args.repo),
+        requested_base=args.base,
+        head_ref=args.head,
+        include_working_tree=args.include_working_tree,
     )
     errors.extend(_unreadable_errors(payload))
     if errors:
@@ -606,7 +663,10 @@ def cmd_doctor(args: argparse.Namespace) -> int:
 
 def cmd_scope(args: argparse.Namespace) -> int:
     payload, errors = build_scope(
-        Path(args.repo), args.base, args.head, args.include_working_tree
+        repo=Path(args.repo),
+        requested_base=args.base,
+        head_ref=args.head,
+        include_working_tree=args.include_working_tree,
     )
     if errors or payload is None:
         print(f"[scope] FAIL (errors={len(errors)})", file=sys.stderr)
