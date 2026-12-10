@@ -12,10 +12,13 @@ import sys
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
+from typing import Literal
 
 FALLBACK_FILE_LINE_SIGNAL = 1000
 FALLBACK_FUNCTION_LINE_SIGNAL = 30
 FALLBACK_NESTING_SIGNAL = 3
+
+ContentState = Literal["text", "binary", "deleted", "unreadable"]
 
 BRACE_EXTENSIONS = frozenset(
     {
@@ -49,6 +52,8 @@ MANIFEST_NAMES = (
     "requirements.txt",
 )
 
+PY_SCOPE_NODES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+
 PY_NESTING_NODES = (
     ast.If,
     ast.For,
@@ -66,9 +71,7 @@ BRACE_FUNC_RE = re.compile(
     r"(?:func|function|fn)\s+([A-Za-z_][A-Za-z0-9_]*)\b"
 )
 
-CONTROL_KEYWORD_RE = re.compile(
-    r"\b(?:if|for|while|switch|catch|try|do|match)\b"
-)
+CONTROL_KEYWORD_RE = re.compile(r"\b(?:if|for|while|switch|catch|try|do|match)\b")
 
 
 @dataclass(frozen=True)
@@ -86,7 +89,7 @@ class ChangedFileRecord:
     status: str
     added_lines: int
     deleted_lines: int
-    readable: bool
+    content_state: ContentState
     total_lines: int | None
     functions: list[FunctionMetric]
 
@@ -139,111 +142,121 @@ def resolve_commits(
     if mb_res.returncode != 0:
         return None, f"Could not compute merge-base for {base_ref} and {head_ref}"
     status_res = run_git(repo, ["status", "--porcelain"])
-    clean = status_res.returncode == 0 and status_res.stdout.strip() == ""
+    if status_res.returncode != 0:
+        return None, status_res.stderr.strip() or "Failed to read git status"
     return {
         "base_ref": base_ref,
         "base_commit": mb_res.stdout.strip(),
         "head_ref": head_ref,
         "source_commit": source_commit,
-        "working_tree_clean": clean,
+        "working_tree_clean": status_res.stdout.strip() == "",
     }, None
+
+
+def parse_name_status_z(raw: str) -> list[tuple[str, str]]:
+    tokens = raw.split("\0")
+    entries: list[tuple[str, str]] = []
+    pos = 0
+    while pos < len(tokens) and tokens[pos]:
+        code = tokens[pos]
+        status = code[0]
+        if status in ("R", "C") and pos + 2 < len(tokens):
+            entries.append((status, tokens[pos + 2]))
+            pos += 3
+        elif pos + 1 < len(tokens):
+            entries.append((status, tokens[pos + 1]))
+            pos += 2
+        else:
+            break
+    return entries
+
+
+def parse_numstat_z(raw: str) -> dict[str, tuple[int, int]]:
+    tokens = raw.split("\0")
+    stats: dict[str, tuple[int, int]] = {}
+    pos = 0
+    while pos < len(tokens) and tokens[pos]:
+        parts = tokens[pos].split("\t")
+        if len(parts) < 3:
+            pos += 1
+            continue
+        added = int(parts[0]) if parts[0].isdigit() else 0
+        deleted = int(parts[1]) if parts[1].isdigit() else 0
+        if parts[2] == "" and pos + 2 < len(tokens):
+            stats[tokens[pos + 2]] = (added, deleted)
+            pos += 3
+        else:
+            stats[parts[2]] = (added, deleted)
+            pos += 1
+    return stats
 
 
 def _append_untracked(
     repo: Path, entries: list[tuple[str, str]], seen: set[str]
-) -> None:
-    untracked = run_git(repo, ["ls-files", "--others", "--exclude-standard"])
-    for path in untracked.stdout.splitlines():
+) -> str | None:
+    untracked = run_git(repo, ["ls-files", "-z", "--others", "--exclude-standard"])
+    if untracked.returncode != 0:
+        return untracked.stderr.strip() or "Failed to list untracked files"
+    for path in untracked.stdout.split("\0"):
         if path and path not in seen:
             entries.append(("A", path))
             seen.add(path)
+    return None
 
 
 def collect_diff_entries(
     repo: Path, base_commit: str, source_commit: str, include_working_tree: bool
-) -> tuple[list[tuple[str, str]], dict[str, tuple[int, int]]]:
+) -> tuple[list[tuple[str, str]], dict[str, tuple[int, int]], str | None]:
     diff_target = [base_commit] if include_working_tree else [base_commit, source_commit]
-    ns_res = run_git(repo, ["diff", "--name-status", *diff_target])
-    num_res = run_git(repo, ["diff", "--numstat", *diff_target])
-    entries: list[tuple[str, str]] = []
-    seen: set[str] = set()
-    for line in ns_res.stdout.splitlines():
-        parts = line.split("\t")
-        if len(parts) >= 2:
-            entries.append((parts[0][0], parts[-1]))
-            seen.add(parts[-1])
+    ns_res = run_git(repo, ["diff", "-z", "--name-status", *diff_target])
+    if ns_res.returncode != 0:
+        return [], {}, ns_res.stderr.strip() or "git diff --name-status failed"
+    num_res = run_git(repo, ["diff", "-z", "--numstat", *diff_target])
+    if num_res.returncode != 0:
+        return [], {}, num_res.stderr.strip() or "git diff --numstat failed"
+    entries = parse_name_status_z(ns_res.stdout)
+    seen = {path for _, path in entries}
     if include_working_tree:
-        _append_untracked(repo, entries, seen)
-    return entries, parse_numstat(num_res.stdout)
+        err = _append_untracked(repo, entries, seen)
+        if err is not None:
+            return [], {}, err
+    return entries, parse_numstat_z(num_res.stdout), None
 
 
-def parse_numstat(output: str) -> dict[str, tuple[int, int]]:
-    stats: dict[str, tuple[int, int]] = {}
-    for line in output.splitlines():
-        parts = line.split("\t")
-        if len(parts) < 3:
-            continue
-        added = int(parts[0]) if parts[0].isdigit() else 0
-        deleted = int(parts[1]) if parts[1].isdigit() else 0
-        path = parts[-1]
-        if " => " in path:
-            path = path.split(" => ")[-1].replace("}", "")
-        stats[path] = (added, deleted)
-    return stats
-
-
-def read_target_text(
-    repo: Path,
-    source_commit: str,
-    rel_path: str,
-    include_working_tree: bool,
-) -> tuple[str | None, str | None]:
+def read_target_content(
+    repo: Path, source_commit: str, rel_path: str, include_working_tree: bool
+) -> tuple[ContentState, str | None, str | None]:
     if include_working_tree:
-        full_path = repo / rel_path
         try:
-            raw = full_path.read_bytes()
+            raw = (repo / rel_path).read_bytes()
         except OSError as exc:
-            return None, f"unreadable working-tree file: {exc}"
+            return "unreadable", None, f"unreadable working-tree file: {exc}"
     else:
         res = run_git_bytes(repo, ["show", f"{source_commit}:{rel_path}"])
         if res.returncode != 0:
-            return None, f"missing in commit {source_commit[:12]}"
+            return "unreadable", None, f"missing in commit {source_commit[:12]}"
         raw = res.stdout
-
     if b"\x00" in raw:
-        return None, "binary file (contains NUL bytes)"
+        return "binary", None, None
     try:
-        return raw.decode("utf-8"), None
+        return "text", raw.decode("utf-8"), None
     except UnicodeDecodeError as exc:
-        return None, f"non-UTF-8 file: {exc}"
+        return "unreadable", None, f"non-UTF-8 file: {exc}"
 
 
-def python_nesting_depth(node: ast.AST, depth: int = 0) -> int:
-    best = depth
-    for child in ast.iter_child_nodes(node):
-        if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-            continue
-        if isinstance(child, PY_NESTING_NODES):
-            child_best = measure_py_branch(child, depth + 1)
-            best = max(best, child_best)
-        else:
-            best = max(best, python_nesting_depth(child, depth))
-    return best
+def _measure_py_node(
+    node: ast.AST, depth: int, is_elif: bool = False
+) -> int:
+    if isinstance(node, PY_SCOPE_NODES):
+        return depth
+    if isinstance(node, PY_NESTING_NODES):
+        branch_depth = depth if is_elif else depth + 1
+        return _measure_py_children(node, branch_depth)
+    return _measure_py_children(node, depth)
 
 
-def measure_py_branch(node: ast.AST, depth: int) -> int:
-    best = depth
-    for field_name, value in ast.iter_fields(node):
-        items = value if isinstance(value, list) else [value]
-        best = max(best, _measure_field_items(node, field_name, items, depth))
-    return best
-
-
-def _measure_field_items(
-    parent: ast.AST,
-    field_name: str,
-    items: Sequence[object],
-    depth: int,
+def _measure_py_field(
+    parent: ast.AST, field_name: str, items: Sequence[object], depth: int
 ) -> int:
     best = depth
     for item in items:
@@ -254,12 +267,15 @@ def _measure_field_items(
             and field_name == "orelse"
             and isinstance(item, ast.If)
         )
-        if is_elif:
-            best = max(best, measure_py_branch(item, depth))
-        elif isinstance(item, PY_NESTING_NODES):
-            best = max(best, measure_py_branch(item, depth + 1))
-        else:
-            best = max(best, python_nesting_depth(item, depth))
+        best = max(best, _measure_py_node(item, depth, is_elif=is_elif))
+    return best
+
+
+def _measure_py_children(node: ast.AST, depth: int) -> int:
+    best = depth
+    for field_name, value in ast.iter_fields(node):
+        items = value if isinstance(value, list) else [value]
+        best = max(best, _measure_py_field(node, field_name, items, depth))
     return best
 
 
@@ -279,7 +295,7 @@ def analyze_python_functions(text: str) -> list[FunctionMetric]:
                 start_line=node.lineno,
                 end_line=end_line,
                 line_count=end_line - node.lineno + 1,
-                max_nesting=python_nesting_depth(node, 0),
+                max_nesting=_measure_py_children(node, 0),
             )
         )
     return sorted(metrics, key=lambda item: item.start_line)
@@ -327,7 +343,6 @@ def analyze_brace_functions(text: str) -> list[FunctionMetric]:
     for raw in text.splitlines():
         cleaned, in_block = strip_line_noise(raw, in_block)
         cleaned_lines.append(cleaned)
-
     metrics: list[FunctionMetric] = []
     idx = 0
     while idx < len(cleaned_lines):
@@ -342,12 +357,32 @@ def analyze_brace_functions(text: str) -> list[FunctionMetric]:
     return metrics
 
 
-def _update_control_depths(
-    line: str, opened: bool, depth: int, opens: int, control_depths: list[int]
-) -> int:
+def _leading_closes(line: str) -> int:
+    count = 0
+    for ch in line:
+        if ch == "}":
+            count += 1
+        elif ch == "{":
+            break
+    return count
+
+
+def _step_brace_line(
+    line: str, depth: int, opened: bool, control_depths: list[int]
+) -> tuple[int, bool, int]:
+    opens, closes = line.count("{"), line.count("}")
+    leading = _leading_closes(line)
+    depth -= leading
+    while control_depths and depth < control_depths[-1]:
+        control_depths.pop()
     if opened and opens > 0 and CONTROL_KEYWORD_RE.search(line) and "else if" not in line:
         control_depths.append(depth + opens)
-    return len(control_depths)
+    current_nesting = len(control_depths)
+    depth += opens - (closes - leading)
+    opened = opened or opens > 0
+    while control_depths and depth < control_depths[-1]:
+        control_depths.pop()
+    return depth, opened, current_nesting
 
 
 def scan_brace_body(
@@ -359,17 +394,18 @@ def scan_brace_body(
     control_depths: list[int] = []
     for pos in range(start_idx, len(lines)):
         line = lines[pos]
-        opens, closes = line.count("{"), line.count("}")
-        if not opened and opens == 0 and ";" in line:
+        if not opened and "{" not in line and ";" in line:
             return None, pos + 1
-        current = _update_control_depths(line, opened, depth, opens, control_depths)
+        depth, opened, current = _step_brace_line(line, depth, opened, control_depths)
         max_control_depth = max(max_control_depth, current)
-        depth += opens - closes
-        opened = opened or opens > 0
-        while control_depths and depth < control_depths[-1]:
-            control_depths.pop()
         if opened and depth <= 0:
-            metric = FunctionMetric(name, start_idx + 1, pos + 1, pos - start_idx + 1, max_control_depth)
+            metric = FunctionMetric(
+                name=name,
+                start_line=start_idx + 1,
+                end_line=pos + 1,
+                line_count=pos - start_idx + 1,
+                max_nesting=max_control_depth,
+            )
             return metric, pos + 1
     return None, start_idx + 1
 
@@ -451,6 +487,20 @@ def collect_readability_signals(files: Sequence[ChangedFileRecord]) -> list[dict
     return signals
 
 
+def _non_text_record(
+    rel_path: str, status: str, added: int, deleted: int, state: ContentState
+) -> ChangedFileRecord:
+    return ChangedFileRecord(
+        path=rel_path,
+        status=status,
+        added_lines=added,
+        deleted_lines=deleted,
+        content_state=state,
+        total_lines=None,
+        functions=[],
+    )
+
+
 def _inspect_entry(
     root: Path,
     source_commit: str,
@@ -461,16 +511,24 @@ def _inspect_entry(
 ) -> tuple[ChangedFileRecord, dict[str, str] | None]:
     added, deleted = stats.get(rel_path, (0, 0))
     if status == "D":
-        return ChangedFileRecord(rel_path, status, added, deleted, True, None, []), None
-    text, read_err = read_target_text(root, source_commit, rel_path, include_working_tree)
-    if read_err is not None or text is None:
-        record = ChangedFileRecord(rel_path, status, added, deleted, False, None, [])
-        return record, {"path": rel_path, "reason": read_err or "unreadable"}
+        return _non_text_record(rel_path, status, added, deleted, "deleted"), None
+    state, text, read_err = read_target_content(
+        root, source_commit, rel_path, include_working_tree
+    )
+    if state != "text" or text is None:
+        item = {"path": rel_path, "reason": read_err or "unreadable"} if state == "unreadable" else None
+        return _non_text_record(rel_path, status, added, deleted, state), item
     total_lines = len(text.splitlines())
-    if status == "A" and rel_path not in stats:
-        added = total_lines
-    functions = analyze_source_functions(rel_path, text)
-    return ChangedFileRecord(rel_path, status, added, deleted, True, total_lines, functions), None
+    effective_added = total_lines if status == "A" and rel_path not in stats else added
+    return ChangedFileRecord(
+        path=rel_path,
+        status=status,
+        added_lines=effective_added,
+        deleted_lines=deleted,
+        content_state="text",
+        total_lines=total_lines,
+        functions=analyze_source_functions(rel_path, text),
+    ), None
 
 
 def _inspect_all_entries(
@@ -495,6 +553,8 @@ def _inspect_all_entries(
 def build_scope(
     repo: Path, requested_base: str | None, head_ref: str, include_working_tree: bool
 ) -> tuple[dict[str, object] | None, list[str]]:
+    if include_working_tree and head_ref != "HEAD":
+        return None, ["--include-working-tree requires --head HEAD"]
     root, err = resolve_repo_root(repo)
     if err or root is None:
         return None, [err or "Failed to locate git root"]
@@ -502,9 +562,11 @@ def build_scope(
     if err or commits is None:
         return None, [err or "Failed to resolve commits"]
     source_commit = str(commits["source_commit"])
-    entries, stats = collect_diff_entries(
+    entries, stats, diff_err = collect_diff_entries(
         root, str(commits["base_commit"]), source_commit, include_working_tree
     )
+    if diff_err is not None:
+        return None, [diff_err]
     records, unreadable = _inspect_all_entries(
         root, source_commit, entries, stats, include_working_tree
     )

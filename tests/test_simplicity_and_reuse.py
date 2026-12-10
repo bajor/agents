@@ -44,6 +44,18 @@ DEEP_PY_FIXTURE = (
     "    return 0\n"
 )
 
+NESTED_DEF_PY_FIXTURE = (
+    "def outer(flag):\n"
+    "    if flag:\n"
+    "        def inner(a, b):\n"
+    "            if a:\n"
+    "                if b:\n"
+    "                    return 1\n"
+    "            return 0\n"
+    "        return inner\n"
+    "    return None\n"
+)
+
 DEEP_TS_FIXTURE = (
     "export function deepTs(a: boolean, items: number[], flag: boolean): number {\n"
     "  if (a) {\n"
@@ -54,6 +66,16 @@ DEEP_TS_FIXTURE = (
     "    }\n"
     "  }\n"
     "  return 0;\n"
+    "}\n"
+)
+
+TRY_CATCH_TS_FIXTURE = (
+    "export function handle(): void {\n"
+    "  try {\n"
+    "    doWork();\n"
+    "  } catch (err) {\n"
+    "    recover(err);\n"
+    "  }\n"
     "}\n"
 )
 
@@ -85,10 +107,11 @@ def init_fixture_repo(base_dir: Path) -> Path:
     repo.mkdir()
     git(repo, "init", "-b", "main")
     git(repo, "config", "user.name", "Fixture Author")
-    git(repo, "config", "user.email", "fixture@example.invalid")
+    git(repo, "config", "user.email", "fixture@example.com")
     (repo / "AGENTS.md").write_text("# Limits\nFunctions under 30 lines, nesting under 3.\n", encoding="utf-8")
     (repo / "pyproject.toml").write_text("[project]\nname = 'fixture'\n", encoding="utf-8")
-    (repo / "app.py").write_text("def ok(x: int) -> int:\n    return x + 1\n", encoding="utf-8")
+    (repo / "src").mkdir()
+    (repo / "src" / "app.py").write_text("def ok(x: int) -> int:\n    return x + 1\n", encoding="utf-8")
     git(repo, "add", ".")
     git(repo, "commit", "-m", "Initial base commit")
     return repo
@@ -101,6 +124,15 @@ def run_inspector(*args: str) -> subprocess.CompletedProcess[str]:
         text=True,
         check=False,
     )
+
+
+def run_scope_json(repo: Path, proof_dir: Path, *extra_args: str) -> dict[str, object]:
+    res = run_inspector(
+        "scope", "--repo", str(repo), "--base", "main", "--evidence-dir", str(proof_dir), *extra_args
+    )
+    if res.returncode != 0:
+        raise AssertionError(f"scope failed: {res.stderr}")
+    return json.loads((proof_dir / "scope.json").read_text(encoding="utf-8"))
 
 
 class SkillConventionsTest(unittest.TestCase):
@@ -117,12 +149,19 @@ class SkillConventionsTest(unittest.TestCase):
         self.assertEqual(entry["sources"][0]["origin"], "https://github.com/bajor/skills")
         self.assertIsNone(entry["sources"][0]["revision"])
 
-    def test_skill_frontmatter_and_required_sections_exist(self) -> None:
-        """@task-P00 A1: Given SKILL.md, when inspected, then frontmatter and verification sections exist."""
+    def test_skill_frontmatter_defines_expected_name(self) -> None:
+        """@task-P00 A1: Given SKILL.md, then YAML frontmatter declares simplicity-and-reuse."""
         text = (SKILL_DIR / "SKILL.md").read_text(encoding="utf-8")
         self.assertTrue(text.startswith("---\nname: simplicity-and-reuse\n"))
+
+    def test_skill_document_contains_verification_sections(self) -> None:
+        """@task-P00 A1: Given SKILL.md, then all create-verification-skill headings exist."""
+        text = (SKILL_DIR / "SKILL.md").read_text(encoding="utf-8")
         for heading in REQUIRED_SKILL_HEADINGS:
             self.assertIn(heading, text)
+
+    def test_skill_layout_provides_executable_helper_and_feature_map(self) -> None:
+        """@task-P00 A1: Given skills/simplicity-and-reuse, then helper is executable and feature map exists."""
         self.assertTrue(os.access(INSPECT_SCRIPT, os.X_OK))
         self.assertTrue((SKILL_DIR / "features" / "README.md").is_file())
 
@@ -137,67 +176,199 @@ class SkillConventionsTest(unittest.TestCase):
                 )
 
 
-class InspectDiffBehaviorTest(unittest.TestCase):
-    """@task-P00: public CLI behavior of scripts/inspect_diff.py."""
+class InspectDiffScopeTest(unittest.TestCase):
+    """@task-P00: public CLI behavior of scripts/inspect_diff.py scope."""
 
-    def test_scope_reports_commits_files_agents_md_and_manifests(self) -> None:
-        """@task-P00 B5: Given a feature commit, when scope runs, then evidence records commits, files, AGENTS.md, and manifests."""
+    def test_scope_records_exact_base_and_source_commits(self) -> None:
+        """@task-P00 B5: Given a committed branch, when scope runs, then exact commit SHAs are recorded."""
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             repo = init_fixture_repo(root)
             base_sha = git(repo, "rev-parse", "main")
             git(repo, "checkout", "-b", "feature")
-            (repo / "app.py").write_text("def ok(x: int) -> int:\n    return x + 2\n", encoding="utf-8")
+            (repo / "src" / "app.py").write_text("def ok(x: int) -> int:\n    return x + 2\n", encoding="utf-8")
             git(repo, "commit", "-am", "Update ok")
             head_sha = git(repo, "rev-parse", "HEAD")
-            proof_dir = root / "proof"
 
-            res = run_inspector("scope", "--repo", str(repo), "--base", "main", "--evidence-dir", str(proof_dir))
-            self.assertEqual(res.returncode, 0, res.stderr)
-            payload = json.loads((proof_dir / "scope.json").read_text(encoding="utf-8"))
+            payload = run_scope_json(repo, root / "proof")
             self.assertEqual(payload["base_commit"], base_sha)
             self.assertEqual(payload["source_commit"], head_sha)
             self.assertTrue(payload["working_tree_clean"])
-            self.assertEqual(payload["agents_md_files"], ["AGENTS.md"])
+
+    def test_scope_discovers_root_and_nested_agents_md_and_manifests(self) -> None:
+        """@task-P00 B5: Given nested AGENTS.md and a manifest, when scope runs, then both are discovered."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = init_fixture_repo(root)
+            git(repo, "checkout", "-b", "nested-agents")
+            (repo / "src" / "AGENTS.md").write_text("# Src limits\n", encoding="utf-8")
+            (repo / "src" / "app.py").write_text("def ok(x: int) -> int:\n    return x + 3\n", encoding="utf-8")
+            git(repo, "add", ".")
+            git(repo, "commit", "-m", "Add nested AGENTS.md")
+
+            payload = run_scope_json(repo, root / "proof")
+            self.assertEqual(payload["agents_md_files"], ["AGENTS.md", "src/AGENTS.md"])
             self.assertEqual(payload["dependency_manifests"], ["pyproject.toml"])
-            self.assertEqual([item["path"] for item in payload["changed_files"]], ["app.py"])
 
-    def test_scope_flags_deeply_nested_python_and_brace_functions(self) -> None:
-        """@task-P00 B6: Given deeply nested functions in Python and TypeScript, when scope runs, then nesting_depth signals fire."""
+    def test_scope_preserves_full_path_and_line_stats_for_subdirectory_rename(self) -> None:
+        """@task-P00: Given a file renamed inside a subdirectory with edits, when scope runs, then full path and stats match."""
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             repo = init_fixture_repo(root)
-            git(repo, "checkout", "-b", "nested")
-            (repo / "deep.py").write_text(DEEP_PY_FIXTURE, encoding="utf-8")
-            (repo / "deep.ts").write_text(DEEP_TS_FIXTURE, encoding="utf-8")
-            git(repo, "add", "deep.py", "deep.ts")
-            git(repo, "commit", "-m", "Add nested functions")
-            proof_dir = root / "proof"
+            git(repo, "checkout", "-b", "rename")
+            (repo / "src" / "sub").mkdir()
+            git(repo, "mv", "src/app.py", "src/sub/renamed.py")
+            (repo / "src" / "sub" / "renamed.py").write_text(
+                "def ok(x: int) -> int:\n    return x + 1\n\ndef extra() -> int:\n    return 2\n",
+                encoding="utf-8",
+            )
+            git(repo, "commit", "-am", "Rename and extend app")
 
-            res = run_inspector("scope", "--repo", str(repo), "--base", "main", "--evidence-dir", str(proof_dir))
-            self.assertEqual(res.returncode, 0, res.stderr)
-            payload = json.loads((proof_dir / "scope.json").read_text(encoding="utf-8"))
+            payload = run_scope_json(repo, root / "proof")
+            files = payload["changed_files"]
+            self.assertEqual(len(files), 1)
+            self.assertEqual(files[0]["path"], "src/sub/renamed.py")
+            self.assertEqual(files[0]["status"], "R")
+            self.assertEqual(files[0]["added_lines"], 3)
+
+    def test_scope_marks_deleted_files_with_deleted_state(self) -> None:
+        """@task-P00: Given a deleted file, when scope runs, then content_state is deleted."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = init_fixture_repo(root)
+            git(repo, "checkout", "-b", "delete")
+            git(repo, "rm", "src/app.py")
+            git(repo, "commit", "-m", "Remove app.py")
+
+            payload = run_scope_json(repo, root / "proof")
+            self.assertEqual(payload["changed_files"][0]["content_state"], "deleted")
+            self.assertEqual(payload["unreadable_files"], [])
+
+    def test_scope_includes_untracked_files_with_working_tree_flag(self) -> None:
+        """@task-P00: Given an untracked file, when --include-working-tree is passed, then it appears in changed_files."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = init_fixture_repo(root)
+            (repo / "src" / "draft.py").write_text("x = 1\ny = 2\n", encoding="utf-8")
+
+            payload = run_scope_json(repo, root / "proof", "--include-working-tree")
+            self.assertFalse(payload["working_tree_clean"])
+            self.assertEqual([item["path"] for item in payload["changed_files"]], ["src/draft.py"])
+            self.assertEqual(payload["changed_files"][0]["added_lines"], 2)
+
+    def test_scope_flags_deeply_nested_python_function(self) -> None:
+        """@task-P00 B6: Given a deeply nested Python function, when scope runs, then nesting_depth fires."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = init_fixture_repo(root)
+            git(repo, "checkout", "-b", "py-nested")
+            (repo / "src" / "deep.py").write_text(DEEP_PY_FIXTURE, encoding="utf-8")
+            git(repo, "add", "src/deep.py")
+            git(repo, "commit", "-m", "Add nested Python function")
+
+            payload = run_scope_json(repo, root / "proof")
             nesting_symbols = {
-                s["symbol"]
-                for s in payload["readability_signals"]
-                if s["signal"] == "nesting_depth"
+                s["symbol"] for s in payload["readability_signals"] if s["signal"] == "nesting_depth"
             }
-            self.assertEqual(nesting_symbols, {"deep_py", "deepTs"})
+            self.assertEqual(nesting_symbols, {"deep_py"})
 
-    def test_doctor_fails_on_unreadable_binary_changed_file(self) -> None:
-        """@task-P00: Given a binary unreadable changed file, when doctor runs, then it exits non-zero."""
+    def test_scope_does_not_leak_nested_python_def_depth_into_outer_function(self) -> None:
+        """@task-P00 B6: Given a nested Python def inside an if, when scope runs, then outer max_nesting stays 1."""
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             repo = init_fixture_repo(root)
-            git(repo, "checkout", "-b", "binary-file")
-            (repo / "blob.bin").write_bytes(b"\x00\x01\x02\xff")
-            git(repo, "add", "blob.bin")
-            git(repo, "commit", "-m", "Add binary file")
+            git(repo, "checkout", "-b", "py-inner-def")
+            (repo / "src" / "nested_def.py").write_text(NESTED_DEF_PY_FIXTURE, encoding="utf-8")
+            git(repo, "add", "src/nested_def.py")
+            git(repo, "commit", "-m", "Add nested def")
+
+            payload = run_scope_json(repo, root / "proof")
+            funcs = {fn["name"]: fn["max_nesting"] for fn in payload["changed_files"][0]["functions"]}
+            self.assertEqual(funcs, {"outer": 1, "inner": 2})
+
+    def test_scope_flags_deeply_nested_typescript_function(self) -> None:
+        """@task-P00 B6: Given a deeply nested TypeScript function, when scope runs, then nesting_depth fires."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = init_fixture_repo(root)
+            git(repo, "checkout", "-b", "ts-nested")
+            (repo / "src" / "deep.ts").write_text(DEEP_TS_FIXTURE, encoding="utf-8")
+            git(repo, "add", "src/deep.ts")
+            git(repo, "commit", "-m", "Add nested TypeScript function")
+
+            payload = run_scope_json(repo, root / "proof")
+            nesting_symbols = {
+                s["symbol"] for s in payload["readability_signals"] if s["signal"] == "nesting_depth"
+            }
+            self.assertEqual(nesting_symbols, {"deepTs"})
+
+    def test_scope_counts_flat_try_catch_in_typescript_as_depth_one(self) -> None:
+        """@task-P00 B6: Given a flat TypeScript try/catch block, when scope runs, then max_nesting is 1."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = init_fixture_repo(root)
+            git(repo, "checkout", "-b", "ts-try-catch")
+            (repo / "src" / "handler.ts").write_text(TRY_CATCH_TS_FIXTURE, encoding="utf-8")
+            git(repo, "add", "src/handler.ts")
+            git(repo, "commit", "-m", "Add flat try catch")
+
+            payload = run_scope_json(repo, root / "proof")
+            fn = payload["changed_files"][0]["functions"][0]
+            self.assertEqual(fn["name"], "handle")
+            self.assertEqual(fn["max_nesting"], 1)
+
+    def test_scope_flags_function_exceeding_line_signal(self) -> None:
+        """@task-P00 B6: Given a 35-line Python function, when scope runs, then function_line_count fires."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = init_fixture_repo(root)
+            git(repo, "checkout", "-b", "long-fn")
+            body = "".join(f"    v{i} = {i}\n" for i in range(34))
+            (repo / "src" / "long.py").write_text(f"def long_fn() -> int:\n{body}    return v0\n", encoding="utf-8")
+            git(repo, "add", "src/long.py")
+            git(repo, "commit", "-m", "Add long function")
+
+            payload = run_scope_json(repo, root / "proof")
+            line_signals = [
+                s for s in payload["readability_signals"] if s["signal"] == "function_line_count"
+            ]
+            self.assertEqual(len(line_signals), 1)
+            self.assertEqual(line_signals[0]["symbol"], "long_fn")
+
+
+class InspectDiffDoctorTest(unittest.TestCase):
+    """@task-P00: public CLI behavior of scripts/inspect_diff.py doctor."""
+
+    def test_doctor_accepts_valid_binary_asset_without_blocking(self) -> None:
+        """@task-P00: Given a binary asset with NUL bytes, when doctor runs, then it succeeds and marks content_state binary."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = init_fixture_repo(root)
+            git(repo, "checkout", "-b", "binary-asset")
+            (repo / "icon.png").write_bytes(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR")
+            git(repo, "add", "icon.png")
+            git(repo, "commit", "-m", "Add PNG icon")
+
+            doc_res = run_inspector("doctor", "--repo", str(repo), "--base", "main")
+            self.assertEqual(doc_res.returncode, 0, doc_res.stdout)
+            payload = run_scope_json(repo, root / "proof")
+            self.assertEqual(payload["changed_files"][0]["content_state"], "binary")
+            self.assertEqual(payload["unreadable_files"], [])
+
+    def test_doctor_fails_on_invalid_utf8_text_file(self) -> None:
+        """@task-P00: Given a non-UTF-8 text file without NUL bytes, when doctor runs, then it exits non-zero."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = init_fixture_repo(root)
+            git(repo, "checkout", "-b", "bad-utf8")
+            (repo / "broken.txt").write_bytes(b"\xff\xfe\xfd")
+            git(repo, "add", "broken.txt")
+            git(repo, "commit", "-m", "Add invalid UTF-8 file")
 
             res = run_inspector("doctor", "--repo", str(repo), "--base", "main")
             self.assertEqual(res.returncode, 2)
             self.assertIn("[doctor] FAIL", res.stdout)
-            self.assertIn("blob.bin", res.stdout)
+            self.assertIn("broken.txt", res.stdout)
 
     def test_doctor_fails_on_missing_base_ref(self) -> None:
         """@task-P00: Given a missing base ref, when doctor runs, then it exits non-zero."""
@@ -206,6 +377,14 @@ class InspectDiffBehaviorTest(unittest.TestCase):
             res = run_inspector("doctor", "--repo", str(repo), "--base", "nonexistent-ref")
             self.assertEqual(res.returncode, 2)
             self.assertIn("Could not resolve base ref", res.stdout)
+
+    def test_doctor_rejects_working_tree_combined_with_non_head_ref(self) -> None:
+        """@task-P00: Given --include-working-tree with --head != HEAD, when doctor runs, then it exits non-zero."""
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = init_fixture_repo(Path(tmp))
+            res = run_inspector("doctor", "--repo", str(repo), "--base", "main", "--head", "main", "--include-working-tree")
+            self.assertEqual(res.returncode, 2)
+            self.assertIn("--include-working-tree requires --head HEAD", res.stdout)
 
 
 if __name__ == "__main__":
