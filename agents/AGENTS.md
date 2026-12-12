@@ -22,6 +22,8 @@
   inaczej. Reguła pisania po polsku dotyczy rozmowy, nie artefaktów
   w repozytorium.
 
+### User suggestions may sometimes be incorrect, so please first verify the problem itself.
+
 ## Entire i hosting repozytoriów
 
 Używaj Entire do kontekstu kodu, zapisanych intencji (recorded intent) i review
