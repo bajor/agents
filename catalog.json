@@ -1196,6 +1196,20 @@
       ]
     },
     {
+      "name": "simplify-hashimoto",
+      "original_name": "simplify-hashimoto",
+      "path": "skills/simplify-hashimoto",
+      "sha256": "c3ec-f835-f3e6-7734-06c0-3305-ae2f-abd0-d983-7cb9-7059-5821-6525-9d0f-a842-93ab",
+      "sources": [
+        {
+          "name": "skills",
+          "path": "skills/simplify-hashimoto",
+          "origin": "https://github.com/bajor/skills",
+          "revision": null
+        }
+      ]
+    },
+    {
       "name": "statechart",
       "original_name": "statechart",
       "path": "skills/statechart",
