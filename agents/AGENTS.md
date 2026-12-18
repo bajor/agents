@@ -12,7 +12,10 @@
 
 Używaj Entire do kontekstu kodu, zapisanych intencji (`recorded intent`) i review traili. `Trail` grupuje intencję w wielu repozytoriach; `change` to jeden branch jednego repozytorium w trailu. „PR” poniżej oznacza jednostkę review na danym hoście: GitHub PR albo `change` w Entire trail. Nie umieszczaj w tym pliku ścieżek specyficznych dla maszyny, credentials ani ustawień kont.
 
-1. Pracuj wewnątrz repozytorium, którego dotyczy zadanie. Sprawdź `git status --short --branch` i `git remote -v`. Zachowaj istniejącą pracę i remote URL-e.
+1. Pracuj wewnątrz repozytorium, którego dotyczy zadanie. Sprawdź `git status --short --branch` i `git remote -v`. Zachowaj istniejącą pracę i remote URL-e. Jeśli przed startem są niezacommitowane zmiany, których nie zrobiłeś:
+   * **Zadanie ich nie dotyczy:** pracuj w osobnym worktree: `git worktree add ../<repo>-<task> -b <branch> <base>` (zwykle `origin/main`).
+   * **Zadanie ich dotyczy:** pracuj na miejscu, bo worktree ich nie zawiera. Jeśli nie wiadomo, zapytaj.
+   * Nie używaj na nich `git stash`, `reset --hard`, `checkout -- .`, `clean` ani `add -A`.
 2. Uruchom `entire agent-help` i `entire status --json`. Przed nieznaną operacją CLI przeczytaj `entire agent-help <command> [subcommand]`. Zainstalowany help ma pierwszeństwo przed starszymi przykładami.
 3. Do branchy i commitów używaj Gita. Dla originu `entire://.../et/<project>/<repo>` publikuj i rób review przez `entire trail`, nie `gh`. Repozytoria na GitHubie zachowują swój workflow PR.
 4. Używaj `--json` i `--no-pager`, gdzie są wspierane. Zanim zasugerujesz login, sprawdź `entire auth status --json` i środowisko. Błędy sandboxa i sieci to nie są błędy uwierzytelniania (`authentication failures`).
