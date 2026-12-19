@@ -37,8 +37,9 @@ NAME="$(date +%Y-%m-%d-%H%M)-<slug>"   # <slug>: krótki temat w kebab-case
 
 2. **Napisz dokument jako HTML.** Wykonawca: agent, Write tool. Skopiuj
    `assets/template.html` (ścieżka względem tego skilla) do
-   `$SCRATCH/review.html` i zastąp wszystko wewnątrz `<main>` poza headerem
-   i końcową legendą. Nie ruszaj CSS. Dokument to narzędzie do review, a nie
+   `$SCRATCH/review.html` i zastąp wszystko wewnątrz `<main>` poza headerem,
+   końcowym pytaniem o formę odpowiedzi i końcową legendą. Nie ruszaj CSS.
+   Dokument to narzędzie do review, a nie
    zrzut treści. Jego kształt:
    - Język: polski z angielskimi wstawkami. Terminy techniczne oraz nazwy
      plików, komend, flag, API i typów zostają po angielsku. Kodu i cytatów
@@ -80,6 +81,10 @@ NAME="$(date +%Y-%m-%d-%H%M)-<slug>"   # <slug>: krótki temat w kebab-case
    - Umieść decyzję czekającą na czytelnika w sekcji, której dotyczy. Zacznij
      akapit od pogrubionego „Otwarte, twoja decyzja:”. Puste miejsce pod tym
      akapitem służy na odpowiedź.
+   - Na końcu notatek, tuż przed legendą, zachowaj z `assets/template.html`
+     osobny `<div class="review-block">` z pytaniem:
+     „**Otwarte, twoja decyzja:** Czy odpowiedzieć na zadane pytania lub notatki
+     kolejną notatką przy użyciu skilla `ipad-review-export`? (Tak / Nie)”.
    Oczekiwany wynik: poprawny plik HTML. Porażka: nie przewiduje się żadnej.
 
 3. **Wydrukuj PDF headless Chrome'em.** Wykonawca: agent, Bash:
@@ -194,7 +199,10 @@ kontraktu oznaczeń. Zachowaj ją w każdym eksporcie bez zmian:
   trade-off, a każdy limit, którego dotyczy, pojawia się ze zmierzoną
   wartością, headroomem i zachowaniem po osiągnięciu limitu.
 - Decyzje czekające na czytelnika są oznaczone na miejscu leadem
-  „Otwarte, twoja decyzja:”; dokument kończy się treścią, a nie sekcją pytań.
+  „Otwarte, twoja decyzja:”; dokument nie ma zbiorczej sekcji pytań
+  merytorycznych, a na końcu notatek (tuż przed legendą) zawiera stałe pytanie,
+  czy odpowiedzieć na zadane pytania lub notatki kolejną notatką przy użyciu
+  skilla `ipad-review-export`.
 - Każde pojęcie o strukturze to inline SVG figure zgodny z regułami z sekcji
   Diagramy; w PDF-ie nie ma diagramu w ASCII-art.
 - Check layoutu z kroku 4 został wykonany, łącznie z checkami SVG; strony,
