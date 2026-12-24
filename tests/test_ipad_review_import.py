@@ -11,6 +11,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from catalog_helpers import compute_grouped_tree_sha256
 
@@ -204,6 +205,19 @@ class IpadReviewImportResolvePathTest(unittest.TestCase):
             payload = json.loads(result.stdout)
             self.assertEqual(Path(payload["path"]).resolve(), sample.resolve())
             self.assertTrue(payload["from_inbox"])
+
+    def test_cli_main_turns_permission_error_into_clean_exit(self) -> None:
+        """Given an unreadable inbox directory (PermissionError), when main runs, then it exits cleanly without traceback."""
+        with tempfile.TemporaryDirectory() as tmp:
+            inbox = Path(tmp) / "iPad Review"
+            inbox.mkdir()
+            with (
+                mock.patch.object(sys, "argv", ["pdf_pages.py", "resolve", "--inbox", str(inbox)]),
+                mock.patch.object(Path, "iterdir", side_effect=PermissionError("Operation not permitted")),
+                self.assertRaises(SystemExit) as exit_ctx,
+            ):
+                pdf_pages.main()
+            self.assertIn("Operation not permitted", str(exit_ctx.exception))
 
 
 if __name__ == "__main__":

@@ -58,21 +58,25 @@ SCRATCH="$(mktemp -d)"                              # all temporary files go her
      undownloaded `.icloud` stubs without failing on an empty zsh glob). Markup
      annotates in place, so the newest PDF is normally the very file the export
      delivered. When several PDFs exist in `$INBOX` (check with
-     `ls -t -- "$INBOX"`), run step 2 first so `$PY` is ready, then run step 3
-     on each `.pdf` candidate, newest first, and take the first that shows
+     `ls -t -- "$INBOX"`), run step 2 first so `$PY` is ready; then for each
+     `.pdf` candidate newest first, stage it into `$SCRATCH/<filename>` (running
+     `brctl download "$INBOX/<filename>"` first if it is an undownloaded
+     `.icloud` stub or stalls), run step 3, and take the first that shows
      marks. If step 3 finds none, inspect the candidate using step 4 unless
      `cmp -s "$ARCHIVE/<matching-filename>" "$SCRATCH/<filename>"` shows it is
      byte-for-byte identical to its clean copy. When no candidate shows marks,
      ask the user which file to process.
 
-   Stage the chosen file into `$SCRATCH/<filename>` (where `<filename>` always
-   includes `.pdf`): `cp "<source-path>" "$SCRATCH/<filename>"`. Copying from
-   `$INBOX` forces iCloud to materialize the latest synced bytes. If the copy
-   stalls, reads zero bytes, or only a `.<filename>.icloud` stub exists, run
-   `brctl download "$INBOX/<filename>"`, wait a few seconds, and copy again.
-   Note: `pdf_pages.py info`, `render`, and `diff` also default bare filenames
-   (and omitted `<pdf>` on `info`) to `$INBOX`, but staging into `$SCRATCH`
-   ensures iCloud bytes are materialized locally before rendering.
+   For a single selected file, stage it into `$SCRATCH/<filename>` (where
+   `<filename>` always includes `.pdf`): `cp "<source-path>" "$SCRATCH/<filename>"`.
+   Copying from `$INBOX` forces iCloud to materialize the latest synced bytes.
+   If the copy stalls, reads zero bytes, or only a `.<filename>.icloud` stub
+   exists, run `brctl download "$INBOX/<filename>"`, wait a few seconds, and
+   copy again.
+   Note: `pdf_pages.py info`, `render`, and `diff`'s `<annotated-pdf>` argument
+   also default bare filenames (and omitted `<pdf>` on `info`) to `$INBOX`, but
+   staging into `$SCRATCH` ensures iCloud bytes are materialized locally before
+   rendering.
    Expected result: a local PDF in `$SCRATCH/<filename>` larger than zero bytes,
    and a known `from_inbox` flag (`true` when sourced from `$INBOX`).
    Failure: iCloud Drive missing, `$INBOX` has no PDFs, or the requested file
@@ -146,8 +150,11 @@ SCRATCH="$(mktemp -d)"                              # all temporary files go her
 
 7. **Archive the processed PDF.** Actor: agent, Bash.
    - If the source PDF came from `$INBOX` (`from_inbox: true`):
-     `mkdir -p "$INBOX/processed" && mv "$INBOX/<filename>" "$INBOX/processed/"`.
-     This keeps the inbox to unprocessed documents only. Do not delete anything.
+     `mkdir -p "$INBOX/processed" && mv -n "$INBOX/<filename>" "$INBOX/processed/"`.
+     This keeps the inbox to unprocessed documents only without overwriting an
+     existing file in `processed/`. Do not delete anything; if the source still
+     exists because a same-named file is already in `processed/`, report the
+     collision instead of overwriting.
      Failure: "Operation not permitted" means an OS sandbox blocks writes under
      `~/Library/Mobile Documents`; rerun this one command outside the sandbox
      through the harness permission gate.
