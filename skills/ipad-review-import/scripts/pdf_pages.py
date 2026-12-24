@@ -270,7 +270,7 @@ def main():
     args = parser.parse_args()
     try:
         args.func(args)
-    except (FileNotFoundError, ValueError) as exc:
+    except (OSError, ValueError) as exc:
         sys.exit(str(exc))
 
 
