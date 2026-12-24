@@ -87,9 +87,9 @@ Używaj Entire do kontekstu kodu, zapisanych intencji (`recorded intent`) i revi
 4. Oznacz dotkniętą akcję jako zablokowaną, dokończ niezależną pracę i umieść blocker na początku końcowej wiadomości.
 5. Nie instaluj integracji i nie zmieniaj credentials ani uprawnień bez wyraźnej zgody.
 
-## 5. Projektowanie na poziomie typów (Type-Level Design)
+## 5. Projektowanie na poziomie typów (Pragmatic Type-Level Design, Alexander Granin)
 
-Spraw, żeby niepoprawnych stanów nie dało się skonstruować (`make invalid states unconstructable`). Używaj typów domenowych wymuszających prawdziwy niezmiennik (`invariant`, np. nieujemny `Age`, odrębny `UserId`). Zamiast kombinacji booleanów używaj enumów lub sum types. Odrzucaj niepoprawne wartości przy konstrukcji. Nie dodawaj wrapperów, które nie poprawiają poprawności.
+Stosuj podejście **Pragmatic Type-Level Design** (Alexander Granin): modeluj domenę i granice na poziomie typów pragmatycznie — tak, żeby kompilator wymuszał poprawność bez akademickiego przeteoretyzowania. Spraw, żeby niepoprawnych stanów nie dało się skonstruować (`make invalid states unconstructable`). Używaj typów domenowych wymuszających prawdziwy niezmiennik (`invariant`, np. nieujemny `Age`, odrębny `UserId`) oraz interfejsów na poziomie typów (`type-level interfaces`), gdy realnie rozdzielają zależności i pilnują kontraktów. Zamiast kombinacji booleanów używaj enumów lub sum types. Odrzucaj niepoprawne wartości przy konstrukcji. Nie dodawaj wrapperów ani skomplikowanych konstrukcji typowych, które nie poprawiają poprawności.
 
 ## 6. Architektura
 
