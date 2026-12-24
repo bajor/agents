@@ -71,7 +71,8 @@ python3 <skill-dir>/scripts/sync_agents_md.py \
 
 ## Exit Status
 
-- `0`: Local machine and every reachable Rex host match GitHub's SHA-256
-  (unreachable hosts are reported as warnings and do not abort reachable syncs).
-- `1`: Fetching from GitHub failed, or local / any reachable Rex host failed to
-  sync or failed SHA-256 verification.
+- `0`: Sync completed with no failures (local and all reachable Rex hosts match
+  GitHub's SHA-256; in `--dry-run`, audit completed cleanly — check
+  `would_update` and `unreachable` entries in the report).
+- `1`: Fetching from GitHub failed, `rex hosts check` failed, or local / any
+  reachable Rex host failed to sync or failed SHA-256 verification.
