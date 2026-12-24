@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import os
@@ -13,7 +14,7 @@ import stat
 import subprocess
 import sys
 import tempfile
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
 from typing import Callable
@@ -21,9 +22,11 @@ from typing import Callable
 DEFAULT_REPO = "bajor/agents"
 DEFAULT_BRANCH = "main"
 DEFAULT_PATH = "agents/AGENTS.md"
+REMOTE_TARGET_DISPLAY = "$HOME/AGENTS.md"
 SHA1_HEX_LENGTH = 40
-SHA256_HEX_LENGTH = 64
+COMMAND_NOT_FOUND_EXIT = 127
 ERROR_SNIPPET_LIMIT = 240
+MAX_PARALLEL_HOSTS = 8
 REPO_PATTERN = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 HEX_PATTERN = re.compile(r"^[0-9a-f]+$")
 HARNESS_REL_PATHS = (
@@ -62,7 +65,12 @@ else
     echo "SYNC_ERROR=checksum mismatch ($ACTUAL != $EXPECTED)" >&2
     exit 11
   fi
-  [ -f "$TARGET" ] && chmod --reference="$TARGET" "$TMP" 2>/dev/null || chmod 644 "$TMP"
+  if [ -f "$TARGET" ] && [ ! -L "$TARGET" ]; then
+    MODE="$(stat -c %a "$TARGET" 2>/dev/null || stat -f %Lp "$TARGET" 2>/dev/null || echo 644)"
+    chmod "$MODE" "$TMP"
+  else
+    chmod 644 "$TMP"
+  fi
   mv -f "$TMP" "$TARGET"
   trap - EXIT
   echo "SYNC_STATUS=updated"
@@ -74,7 +82,7 @@ for rel in $LINKS_LIST; do
   p="$HOME/$rel"
   if [ -L "$p" ]; then
     t="$(readlink "$p")"
-    if [ "$t" = "$TARGET" ]; then
+    if [ "$t" = "$TARGET" ] || [ "$p" -ef "$TARGET" ]; then
       echo "SYNC_LINK=$rel|linked|$t"
     else
       echo "SYNC_LINK=$rel|other_target|$t"
@@ -120,19 +128,23 @@ class GitHubSource:
         if not self.path or self.path.startswith("/") or ".." in parts:
             raise ValueError(f"Invalid repository path '{self.path}'.")
 
+    def raw_url(self, commit_sha: str) -> str:
+        return f"https://raw.githubusercontent.com/{self.repo}/{commit_sha}/{self.path}"
+
+    def contents_api_path(self, commit_sha: str) -> str:
+        return f"repos/{self.repo}/contents/{self.path}?ref={commit_sha}"
+
 
 @dataclass(frozen=True)
 class FetchedDocument:
     source: GitHubSource
     commit_sha: str
     content: bytes
-    sha256: str
+    sha256: str = field(init=False)
 
     def __post_init__(self) -> None:
         if len(self.commit_sha) != SHA1_HEX_LENGTH or not HEX_PATTERN.fullmatch(self.commit_sha):
             raise ValueError(f"Invalid commit SHA '{self.commit_sha}'.")
-        if len(self.sha256) != SHA256_HEX_LENGTH or not HEX_PATTERN.fullmatch(self.sha256):
-            raise ValueError(f"Invalid SHA-256 '{self.sha256}'.")
         if not self.content:
             raise ValueError("Fetched AGENTS.md is empty.")
         try:
@@ -141,9 +153,7 @@ class FetchedDocument:
             raise ValueError("Fetched AGENTS.md is not valid UTF-8.") from exc
         if text.lstrip().lower().startswith(("<!doctype html", "<html")):
             raise ValueError("Fetched content looks like HTML instead of Markdown.")
-        actual = hashlib.sha256(self.content).hexdigest()
-        if actual != self.sha256:
-            raise ValueError(f"SHA-256 mismatch: {actual} != {self.sha256}.")
+        object.__setattr__(self, "sha256", hashlib.sha256(self.content).hexdigest())
 
 
 @dataclass(frozen=True)
@@ -171,7 +181,15 @@ class HostResult:
 
 
 def default_runner(argv: list[str]) -> subprocess.CompletedProcess[bytes]:
-    return subprocess.run(args=argv, capture_output=True, check=False)
+    try:
+        return subprocess.run(args=argv, capture_output=True, check=False)
+    except FileNotFoundError:
+        return subprocess.CompletedProcess(
+            args=argv,
+            returncode=COMMAND_NOT_FOUND_EXIT,
+            stdout=b"",
+            stderr=f"{argv[0]}: command not found".encode("utf-8"),
+        )
 
 
 def _is_valid_sha1(value: str) -> bool:
@@ -198,25 +216,16 @@ def resolve_commit_sha(source: GitHubSource, runner: CommandRunner) -> str:
 
 def fetch_github_document(source: GitHubSource, runner: CommandRunner) -> FetchedDocument:
     commit_sha = resolve_commit_sha(source=source, runner=runner)
-    gh_res = runner([
-        "gh", "api", "-H", "Accept: application/vnd.github.raw",
-        f"repos/{source.repo}/contents/{source.path}?ref={commit_sha}",
-    ])
+    gh_res = runner(["gh", "api", "-H", "Accept: application/vnd.github.raw", source.contents_api_path(commit_sha=commit_sha)])
     content = gh_res.stdout if gh_res.returncode == 0 else b""
     if not content:
-        raw_url = f"https://raw.githubusercontent.com/{source.repo}/{commit_sha}/{source.path}"
-        curl_res = runner(["curl", "-fsSL", raw_url])
+        curl_res = runner(["curl", "-fsSL", source.raw_url(commit_sha=commit_sha)])
         if curl_res.returncode != 0:
             err = (curl_res.stderr or gh_res.stderr).decode("utf-8", errors="replace").strip()
             raise RuntimeError(f"Failed to fetch {source.path} at {commit_sha}: {err}")
         content = curl_res.stdout
 
-    return FetchedDocument(
-        source=source,
-        commit_sha=commit_sha,
-        content=content,
-        sha256=hashlib.sha256(content).hexdigest(),
-    )
+    return FetchedDocument(source=source, commit_sha=commit_sha, content=content)
 
 
 def _audit_single_local_link(home_dir: Path, rel_path: str, resolved_target: Path) -> HarnessAudit:
@@ -294,14 +303,12 @@ def parse_rex_hosts_check(raw_json: bytes) -> list[RexHostInfo]:
 
 
 def build_remote_sync_script(doc: FetchedDocument, dry_run: bool) -> str:
-    raw_url = f"https://raw.githubusercontent.com/{doc.source.repo}/{doc.commit_sha}/{doc.source.path}"
-    gh_path = f"repos/{doc.source.repo}/contents/{doc.source.path}?ref={doc.commit_sha}"
     links_str = " ".join(HARNESS_REL_PATHS)
     header = "\n".join([
         "set -eu",
         f"EXPECTED={shlex.quote(doc.sha256)}",
-        f"RAW_URL={shlex.quote(raw_url)}",
-        f"GH_PATH={shlex.quote(gh_path)}",
+        f"RAW_URL={shlex.quote(doc.source.raw_url(commit_sha=doc.commit_sha))}",
+        f"GH_PATH={shlex.quote(doc.source.contents_api_path(commit_sha=doc.commit_sha))}",
         f"DRY_RUN={'1' if dry_run else '0'}",
         f"LINKS_LIST={shlex.quote(links_str)}",
     ])
@@ -329,7 +336,7 @@ def parse_remote_output(host: str, captured: str, expected_sha: str, dry_run: bo
             fields[key] = val
 
     status_val = fields.get("SYNC_STATUS", "")
-    target_path = fields.get("SYNC_TARGET", "$HOME/AGENTS.md")
+    target_path = fields.get("SYNC_TARGET", REMOTE_TARGET_DISPLAY)
     final_sha = fields.get("SYNC_SHA")
     if status_val not in {"updated", "unchanged", "would_update"}:
         snippet = captured.strip()[:ERROR_SNIPPET_LIMIT]
@@ -352,12 +359,7 @@ def pick_or_create_rex_session(host: str, runner: CommandRunner) -> tuple[str, b
     return str(json.loads(new_res.stdout.decode("utf-8"))["session_id"]), True
 
 
-def _run_remote_and_capture(
-    host: str,
-    session_id: str,
-    script: str,
-    runner: CommandRunner,
-) -> tuple[int, str, str, str]:
+def _launch_remote_script(host: str, session_id: str, script: str, runner: CommandRunner) -> tuple[int, str, list[str], str]:
     run_res = runner([
         "rex", "-S", host, "run", "-s", session_id,
         "--label", "sync-agents-md", "--keep-open", "--focus=false", "--json", "--wait",
@@ -365,31 +367,31 @@ def _run_remote_and_capture(
     ])
     meta = json.loads(run_res.stdout.decode("utf-8")) if run_res.stdout.strip() else {}
     window_id = str(meta.get("window_id", ""))
-    block_ids = meta.get("block_ids", [])
-    captured = ""
-    if block_ids:
-        cap_res = runner(["rex", "-S", host, "capture", "-s", session_id, "-b", str(block_ids[0]), "--trim", "--unwrap"])
-        captured = cap_res.stdout.decode("utf-8", errors="replace")
-    stderr_text = run_res.stderr.decode("utf-8", errors="replace").strip()
-    return run_res.returncode, window_id, captured, stderr_text
+    block_ids = [str(bid) for bid in meta.get("block_ids", [])]
+    err = run_res.stderr.decode("utf-8", errors="replace").strip()
+    return run_res.returncode, window_id, block_ids, err
 
 
 def sync_rex_host(host_info: RexHostInfo, doc: FetchedDocument, dry_run: bool, runner: CommandRunner) -> HostResult:
     if host_info.status != "reachable":
         detail = f"{host_info.status}: {host_info.detail}".strip(": ")
-        return HostResult(host=host_info.label, outcome=SyncOutcome.UNREACHABLE, target_path="$HOME/AGENTS.md", sha256=None, detail=detail)
+        return HostResult(host=host_info.label, outcome=SyncOutcome.UNREACHABLE, target_path=REMOTE_TARGET_DISPLAY, sha256=None, detail=detail)
 
     session_id, created_session, window_id = "", False, ""
     try:
         session_id, created_session = pick_or_create_rex_session(host=host_info.label, runner=runner)
         script = build_remote_sync_script(doc=doc, dry_run=dry_run)
-        rc, window_id, captured, err = _run_remote_and_capture(host=host_info.label, session_id=session_id, script=script, runner=runner)
+        rc, window_id, block_ids, err = _launch_remote_script(host=host_info.label, session_id=session_id, script=script, runner=runner)
+        captured = ""
+        if block_ids:
+            cap_res = runner(["rex", "-S", host_info.label, "capture", "-s", session_id, "-b", block_ids[0], "--trim", "--unwrap"])
+            captured = cap_res.stdout.decode("utf-8", errors="replace")
         if rc != 0:
             reason = err or captured.strip()[:ERROR_SNIPPET_LIMIT]
-            return HostResult(host=host_info.label, outcome=SyncOutcome.FAILED, target_path="$HOME/AGENTS.md", sha256=None, detail=f"remote exit {rc}: {reason}")
+            return HostResult(host=host_info.label, outcome=SyncOutcome.FAILED, target_path=REMOTE_TARGET_DISPLAY, sha256=None, detail=f"remote exit {rc}: {reason}")
         return parse_remote_output(host=host_info.label, captured=captured, expected_sha=doc.sha256, dry_run=dry_run)
     except Exception as exc:
-        return HostResult(host=host_info.label, outcome=SyncOutcome.FAILED, target_path="$HOME/AGENTS.md", sha256=None, detail=str(exc))
+        return HostResult(host=host_info.label, outcome=SyncOutcome.FAILED, target_path=REMOTE_TARGET_DISPLAY, sha256=None, detail=str(exc))
     finally:
         if window_id and session_id:
             runner(["rex", "-S", host_info.label, "window", "close", "-s", session_id, window_id])
@@ -411,8 +413,12 @@ def sync_all(
         results.append(HostResult(host="rex-hosts", outcome=SyncOutcome.FAILED, target_path="", sha256=None, detail=f"rex hosts check failed: {err}"))
         return doc, results
 
-    for host_info in parse_rex_hosts_check(raw_json=hosts_res.stdout):
-        results.append(sync_rex_host(host_info=host_info, doc=doc, dry_run=dry_run, runner=runner))
+    hosts = parse_rex_hosts_check(raw_json=hosts_res.stdout)
+    if len(hosts) <= 1:
+        results.extend(sync_rex_host(host_info=h, doc=doc, dry_run=dry_run, runner=runner) for h in hosts)
+    else:
+        with ThreadPoolExecutor(max_workers=min(MAX_PARALLEL_HOSTS, len(hosts))) as pool:
+            results.extend(pool.map(lambda h: sync_rex_host(host_info=h, doc=doc, dry_run=dry_run, runner=runner), hosts))
     return doc, results
 
 

@@ -105,7 +105,6 @@ class SyncAgentsMdConventionsTest(unittest.TestCase):
             source=sync_mod.GitHubSource(repo="bajor/agents", branch="main", path="agents/AGENTS.md"),
             commit_sha=SAMPLE_COMMIT_SHA,
             content=SAMPLE_CONTENT,
-            sha256=SAMPLE_SHA256,
         )
         script = sync_mod.build_remote_sync_script(doc=doc, dry_run=False)
         res = subprocess.run(args=["sh", "-n"], input=script.encode("utf-8"), capture_output=True, check=False)
@@ -125,8 +124,28 @@ class SyncAgentsMdBehaviorTest(unittest.TestCase):
                 source=sync_mod.GitHubSource(repo="bajor/agents", branch="main", path="agents/AGENTS.md"),
                 commit_sha=SAMPLE_COMMIT_SHA,
                 content=html,
-                sha256=hashlib.sha256(html).hexdigest(),
             )
+
+    def test_default_runner_converts_missing_binary_to_exit_127_for_fallbacks(self) -> None:
+        """Given a missing gh binary, when fetching from GitHub, then git ls-remote and curl fallbacks succeed."""
+        missing_res = sync_mod.default_runner(["definitely-nonexistent-binary-sync-agents-md"])
+        self.assertEqual(missing_res.returncode, 127)
+
+        def fallback_runner(argv: list[str]) -> subprocess.CompletedProcess[bytes]:
+            if argv[0] == "gh":
+                return _completed(argv=argv, stderr=b"gh: command not found", rc=127)
+            if argv[:2] == ["git", "ls-remote"]:
+                return _completed(argv=argv, stdout=f"{SAMPLE_COMMIT_SHA}\trefs/heads/main\n".encode())
+            if argv[0] == "curl":
+                return _completed(argv=argv, stdout=SAMPLE_CONTENT)
+            return _completed(argv=argv, rc=1)
+
+        doc = sync_mod.fetch_github_document(
+            source=sync_mod.GitHubSource(repo="bajor/agents", branch="main", path="agents/AGENTS.md"),
+            runner=fallback_runner,
+        )
+        self.assertEqual(doc.commit_sha, SAMPLE_COMMIT_SHA)
+        self.assertEqual(doc.sha256, SAMPLE_SHA256)
 
     def test_sync_local_host_supports_dry_run_update_idempotency_and_link_audit(self) -> None:
         """Given a temporary home dir, when syncing local AGENTS.md, then dry-run/update/unchanged and link audit work."""
@@ -134,7 +153,6 @@ class SyncAgentsMdBehaviorTest(unittest.TestCase):
             source=sync_mod.GitHubSource(repo="bajor/agents", branch="main", path="agents/AGENTS.md"),
             commit_sha=SAMPLE_COMMIT_SHA,
             content=SAMPLE_CONTENT,
-            sha256=SAMPLE_SHA256,
         )
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp)
@@ -180,8 +198,8 @@ class SyncAgentsMdBehaviorTest(unittest.TestCase):
         self.assertIn(["rex", "-S", "vps-box", "window", "close", "-s", "session:temp-1", "window:w1"], calls)
         self.assertIn(["rex", "-S", "vps-box", "kill", "session:temp-1"], calls)
 
-    def test_sync_rex_host_closes_window_on_remote_failure(self) -> None:
-        """Given a remote sync failure, when sync_rex_host runs, then outcome is FAILED and the window is still closed."""
+    def test_sync_rex_host_closes_window_even_when_capture_raises(self) -> None:
+        """Given a capture exception after rex run opens a window, when sync_rex_host runs, then outcome is FAILED and the window still closes."""
         calls: list[list[str]] = []
 
         def fake_runner(argv: list[str]) -> subprocess.CompletedProcess[bytes]:
@@ -189,14 +207,15 @@ class SyncAgentsMdBehaviorTest(unittest.TestCase):
             if argv == ["rex", "-S", "vps-box", "ls", "--json"]:
                 return _completed(argv=argv, stdout=b'{"sessions":[{"session_id":"session:existing"}]}')
             if argv[:4] == ["rex", "-S", "vps-box", "run"]:
-                return _completed(argv=argv, stdout=b'{"window_id":"window:w2","block_ids":["block:b2"]}', stderr=b"checksum mismatch", rc=11)
+                return _completed(argv=argv, stdout=b'{"window_id":"window:w2","block_ids":["block:b2"]}')
+            if argv[:4] == ["rex", "-S", "vps-box", "capture"]:
+                raise RuntimeError("capture transport dropped")
             return _completed(argv=argv)
 
         doc = sync_mod.FetchedDocument(
             source=sync_mod.GitHubSource(repo="bajor/agents", branch="main", path="agents/AGENTS.md"),
             commit_sha=SAMPLE_COMMIT_SHA,
             content=SAMPLE_CONTENT,
-            sha256=SAMPLE_SHA256,
         )
         result = sync_mod.sync_rex_host(
             host_info=sync_mod.RexHostInfo(label="vps-box", status="reachable", detail=""),
