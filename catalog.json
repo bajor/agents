@@ -210,6 +210,20 @@
       ]
     },
     {
+      "name": "bro-model",
+      "original_name": "bro-model",
+      "path": "skills/bro-model",
+      "sha256": "9a75-4609-da58-b67c-e167-66eb-c738-0614-8a0a-de0f-f042-d53d-30ca-ba41-f107-fa35",
+      "sources": [
+        {
+          "name": "skills",
+          "path": "skills/bro-model",
+          "origin": "https://github.com/bajor/skills",
+          "revision": null
+        }
+      ]
+    },
+    {
       "name": "claude-statechart",
       "original_name": "statechart",
       "path": "skills/claude-statechart",
