@@ -42,9 +42,9 @@ NAME="$(date +%Y-%m-%d-%H%M)-<slug>"   # <slug>: krótki temat w kebab-case
    Dokument to narzędzie do review, a nie
    zrzut treści. Jego kształt:
    - Język: polski z angielskimi wstawkami, pisany prostym, zrozumiałym
-     językiem bez zbędnego żargonu (w duchu skilla `/bro`). Terminy techniczne
-     oraz nazwy plików, komend, flag, API i typów zostają po angielsku. Kodu
-     i cytatów z kodu nie tłumacz.
+     językiem bez zbędnego żargonu (w duchu skilla `bro-model`). Terminy
+     techniczne oraz nazwy plików, komend, flag, API i typów zostają po
+     angielsku. Kodu i cytatów z kodu nie tłumacz.
    - Tytuł nazywa zestaw decyzji, a nie nazwę brancha.
    - Linia meta: data, repozytorium i branch, krótki SHA commita, autor.
    - Rozpisz kolejność konceptów przed redakcją. W podsumowaniu użyj najwyżej
@@ -90,20 +90,19 @@ NAME="$(date +%Y-%m-%d-%H%M)-<slug>"   # <slug>: krótki temat w kebab-case
      odpowiedz kolejną notatką przy użyciu skilla `ipad-review-export`.”.
    Oczekiwany wynik: poprawny plik HTML. Porażka: nie przewiduje się żadnej.
 
-3. **Przepisz prozę w stylu skilla `/bro` i sprawdź poprawność polszczyzny.**
+3. **Przepisz prozę skillem `bro-model` i sprawdź poprawność polszczyzny.**
    Wykonawca: agent. Przed wydrukiem PDF-a przejdź przez cały plik
    `$SCRATCH/review.html` w dwóch przebiegach redakcyjnych:
-   - **Przebieg zrozumiałości (`/bro`):** użyj skilla `/bro` do uproszczenia
-     prozy i tłumaczenia trudniejszych fragmentów tak, żeby były naturalne
-     i od razu zrozumiałe. Ponieważ `bro/SKILL.md` ma
-     `disable-model-invocation: true`, nie polegaj na automatycznym wywołaniu
-     narzędzia — przeczytaj lokalny `bro/SKILL.md` (np. sąsiedni katalog
-     `../bro/SKILL.md` albo katalog skilli harnessu), a jeśli nie ma go pod
-     ręką, zastosuj jego regułę bezpośrednio: przepisz prozę prościej,
-     zwięźlej i bez zbędnego żargonu, jak człowiek do człowieka. Nie usuwaj
-     przy tym faktów, liczb, constraints, odrzuconych alternatyw,
-     angielskich identyfikatorów (nazw plików, komend, flag, API, typów),
-     bloków kodu, diagramów SVG, stałych checkboxów ani końcowej legendy.
+   - **Przebieg zrozumiałości (`bro-model`):** wywołaj skill `bro-model`
+     (ma `disable-model-invocation: false`), żeby uprościć prozę
+     i przetłumaczyć trudniejsze fragmenty tak, żeby były naturalne i od razu
+     zrozumiałe. Jeśli w danym środowisku `bro-model` nie jest zainstalowany,
+     przeczytaj lokalny `../bro-model/SKILL.md` albo `../bro/SKILL.md` (lub
+     zastosuj ich regułę bezpośrednio: przepisz prozę prościej, zwięźlej
+     i bez zbędnego żargonu, jak człowiek do człowieka). Nie usuwaj przy tym
+     faktów, liczb, constraints, odrzuconych alternatyw, angielskich
+     identyfikatorów (nazw plików, komend, flag, API, typów), bloków kodu,
+     diagramów SVG, stałych checkboxów ani końcowej legendy.
    - **Przebieg poprawności polszczyzny:** przeczytaj od początku do końca
      cały tekst polski w `$SCRATCH/review.html` (tytuł, nagłówki,
      podsumowanie, akapity, tabele oraz etykiety i podpisy `<figcaption>`
@@ -226,7 +225,7 @@ kontraktu oznaczeń. Zachowaj ją w każdym eksporcie bez zmian:
 - PDF istnieje w `$INBOX` i w `$ARCHIVE` pod tą samą nazwą, o długości, jakiej
   wymaga jego rejestr: krótki dla change summary, wyczerpujący dla zamówionego
   deep dive, w żadnym z nich bez sztucznego wypełniania.
-- Treść PDF-a przeszła przebieg zrozumiałości w stylu skilla `/bro`
+- Treść PDF-a przeszła przebieg zrozumiałości skillem `bro-model`
   (prosty, ludzki język bez zbędnego żargonu, bez utraty faktów, liczb
   i constraints) oraz check poprawności polszczyzny z kroku 3 (poprawna
   ortografia, interpunkcja, gramatyka, znaki diakrytyczne, brak literówek
