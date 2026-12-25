@@ -41,9 +41,10 @@ NAME="$(date +%Y-%m-%d-%H%M)-<slug>"   # <slug>: krótki temat w kebab-case
    końcowymi pytaniami o formę odpowiedzi i końcową legendą. Nie ruszaj CSS.
    Dokument to narzędzie do review, a nie
    zrzut treści. Jego kształt:
-   - Język: polski z angielskimi wstawkami. Terminy techniczne oraz nazwy
-     plików, komend, flag, API i typów zostają po angielsku. Kodu i cytatów
-     z kodu nie tłumacz.
+   - Język: polski z angielskimi wstawkami, pisany prostym, zrozumiałym
+     językiem bez zbędnego żargonu (w duchu skilla `/bro`). Terminy techniczne
+     oraz nazwy plików, komend, flag, API i typów zostają po angielsku. Kodu
+     i cytatów z kodu nie tłumacz.
    - Tytuł nazywa zestaw decyzji, a nie nazwę brancha.
    - Linia meta: data, repozytorium i branch, krótki SHA commita, autor.
    - Rozpisz kolejność konceptów przed redakcją. W podsumowaniu użyj najwyżej
@@ -89,7 +90,39 @@ NAME="$(date +%Y-%m-%d-%H%M)-<slug>"   # <slug>: krótki temat w kebab-case
      odpowiedz kolejną notatką przy użyciu skilla `ipad-review-export`.”.
    Oczekiwany wynik: poprawny plik HTML. Porażka: nie przewiduje się żadnej.
 
-3. **Wydrukuj PDF headless Chrome'em.** Wykonawca: agent, Bash:
+3. **Przepisz prozę w stylu skilla `/bro` i sprawdź poprawność polszczyzny.**
+   Wykonawca: agent. Przed wydrukiem PDF-a przejdź przez cały plik
+   `$SCRATCH/review.html` w dwóch przebiegach redakcyjnych:
+   - **Przebieg zrozumiałości (`/bro`):** użyj skilla `/bro` do uproszczenia
+     prozy i tłumaczenia trudniejszych fragmentów tak, żeby były naturalne
+     i od razu zrozumiałe. Ponieważ `bro/SKILL.md` ma
+     `disable-model-invocation: true`, nie polegaj na automatycznym wywołaniu
+     narzędzia — przeczytaj lokalny `bro/SKILL.md` (np. sąsiedni katalog
+     `../bro/SKILL.md` albo katalog skilli harnessu), a jeśli nie ma go pod
+     ręką, zastosuj jego regułę bezpośrednio: przepisz prozę prościej,
+     zwięźlej i bez zbędnego żargonu, jak człowiek do człowieka. Nie usuwaj
+     przy tym faktów, liczb, constraints, odrzuconych alternatyw,
+     angielskich identyfikatorów (nazw plików, komend, flag, API, typów),
+     bloków kodu, diagramów SVG, stałych checkboxów ani końcowej legendy.
+   - **Przebieg poprawności polszczyzny:** przeczytaj od początku do końca
+     cały tekst polski w `$SCRATCH/review.html` (tytuł, nagłówki,
+     podsumowanie, akapity, tabele oraz etykiety i podpisy `<figcaption>`
+     w SVG) i popraw każdy błąd językowy:
+     - ortografię, interpunkcję, literówki i brakujące polskie znaki
+       diakrytyczne (`ą, ć, ę, ł, ń, ó, ś, ź, ż`);
+     - gramatykę i odmianę (zgoda rodzaju, liczby i przypadka, także przy
+       polskich przyimkach i wstawkach angielskich);
+     - składnię oraz kalki z angielskiego — zamień nienaturalne, dosłowne
+       tłumaczenia na poprawne, naturalne polskie zdania bez utraty precyzji
+       technicznej.
+   Oczekiwany wynik: cały tekst w `$SCRATCH/review.html` jest prosty
+   w odbiorze i napisany poprawną polszczyzną, przy zachowaniu pełnej
+   wartości merytorycznej i nietłumaczonego kodu.
+   Porażka: jeśli po przebiegu zostają żargonowe fragmenty, kalki albo błędy
+   językowe, popraw `$SCRATCH/review.html` i powtórz ten krok przed drukiem
+   PDF-a.
+
+4. **Wydrukuj PDF headless Chrome'em.** Wykonawca: agent, Bash:
 
    ```bash
    "$CHROME" --headless --disable-gpu --no-first-run \
@@ -105,7 +138,7 @@ NAME="$(date +%Y-%m-%d-%H%M)-<slug>"   # <slug>: krótki temat w kebab-case
    oznacza, że sandbox systemu blokuje sockety Chrome'a; uruchom ponownie tę
    jedną komendę poza sandboxem przez permission gate harnessu.
 
-4. **Sprawdź layout na każdej stronie.** Wykonawca: agent. Jeśli harness czyta
+5. **Sprawdź layout na każdej stronie.** Wykonawca: agent. Jeśli harness czyta
    PDF-y natywnie, przeczytaj bezpośrednio plik `$SCRATCH/$NAME.pdf`, wszystkie strony.
    W przeciwnym razie:
 
@@ -123,15 +156,15 @@ NAME="$(date +%Y-%m-%d-%H%M)-<slug>"   # <slug>: krótki temat w kebab-case
    Sprawdź też, czy po każdym bloku treści zostało puste miejsce na notatki
    na tej samej stronie, w tym po ostatnim bloku przed podziałem strony.
    Strona, której nic nie zdołało wyrenderować, zostaje niesprawdzona; wymień
-   ją w końcowej wiadomości. Porażka: popraw HTML i powtórz kroki 3 i 4 jeden
+   ją w końcowej wiadomości. Porażka: popraw HTML i powtórz kroki 4 i 5 jeden
    raz.
 
-5. **Zarchiwizuj czystą kopię.** Wykonawca: agent, Bash:
+6. **Zarchiwizuj czystą kopię.** Wykonawca: agent, Bash:
    `mkdir -p "$ARCHIVE" && cp "$SCRATCH/$NAME.pdf" "$ARCHIVE/"`.
    `ipad-review-import` porównuje (diff) oznaczony plik z tą kopią, żeby
    znaleźć oznaczone strony. Porażka: nie przewiduje się żadnej.
 
-6. **Wyeksportuj na iPada.** Wykonawca: agent, Bash. Najpierw gate:
+7. **Wyeksportuj na iPada.** Wykonawca: agent, Bash. Najpierw gate:
    `[ -d "$HOME/Library/Mobile Documents/com~apple~CloudDocs" ]`; jeśli tego
    katalogu brakuje, iCloud Drive jest wyłączony na tym Macu: zatrzymaj się
    i powiedz o tym użytkownikowi (`mkdir -p` przed tym checkiem stworzyłby
@@ -143,7 +176,7 @@ NAME="$(date +%Y-%m-%d-%H%M)-<slug>"   # <slug>: krótki temat w kebab-case
    sandbox systemu blokuje zapisy pod `~/Library/Mobile Documents`; uruchom
    ponownie tę jedną komendę poza sandboxem przez permission gate harnessu.
 
-7. **Powiedz użytkownikowi, gdzie jest plik.** Końcowa wiadomość podaje nazwę
+8. **Powiedz użytkownikowi, gdzie jest plik.** Końcowa wiadomość podaje nazwę
    pliku, informację, że pojawi się na iPadzie w Files > iCloud Drive > iPad
    Review, oraz instrukcję adnotacji, przy której round trip działa: otwórz
    PDF, stuknij ołówek Markup, pisz bezpośrednio na stronie, stuknij Done.
@@ -193,8 +226,11 @@ kontraktu oznaczeń. Zachowaj ją w każdym eksporcie bez zmian:
 - PDF istnieje w `$INBOX` i w `$ARCHIVE` pod tą samą nazwą, o długości, jakiej
   wymaga jego rejestr: krótki dla change summary, wyczerpujący dla zamówionego
   deep dive, w żadnym z nich bez sztucznego wypełniania.
-- Treść PDF-a jest po polsku z angielskimi wstawkami, a kod nie jest
-  tłumaczony.
+- Treść PDF-a przeszła przebieg zrozumiałości w stylu skilla `/bro`
+  (prosty, ludzki język bez zbędnego żargonu, bez utraty faktów, liczb
+  i constraints) oraz check poprawności polszczyzny z kroku 3 (poprawna
+  ortografia, interpunkcja, gramatyka, znaki diakrytyczne, brak literówek
+  i kalek z angielskiego); kod pozostaje nietłumaczony.
 - Każdy koncept ma osobną numerowaną sekcję. Pod każdym akapitem i blokiem
   treści jest miejsce na odręczną notatkę na tej samej stronie.
 - Każda decyzja nazywa swój wymuszający constraint i swój
@@ -208,6 +244,6 @@ kontraktu oznaczeń. Zachowaj ją w każdym eksporcie bez zmian:
   niejasności lub niespójności odpowiedzieć kolejną notatką tym skillem.
 - Każde pojęcie o strukturze to inline SVG figure zgodny z regułami z sekcji
   Diagramy; w PDF-ie nie ma diagramu w ASCII-art.
-- Check layoutu z kroku 4 został wykonany, łącznie z checkami SVG; strony,
+- Check layoutu z kroku 5 został wykonany, łącznie z checkami SVG; strony,
   których nie dało się wyrenderować, są wymienione w końcowej wiadomości.
 - Końcowa wiadomość nazywa plik i podaje kroki adnotacji na iPadzie.
