@@ -20,6 +20,15 @@ Używaj Entire do kontekstu kodu, zapisanych intencji (`recorded intent`) i revi
 3. Do branchy i commitów używaj Gita. Dla originu `entire://.../et/<project>/<repo>` publikuj i rób review przez `entire trail`, nie `gh`. Repozytoria na GitHubie zachowują swój workflow PR.
 4. Używaj `--json` i `--no-pager`, gdzie są wspierane. Zanim zasugerujesz login, sprawdź `entire auth status --json` i środowisko. Błędy sandboxa i sieci to nie są błędy uwierzytelniania (`authentication failures`).
 
+## Offload Rusta i zadań linuksowych na `homelab` (Rex)
+
+Na macOS nie instaluj lokalnego toolchaina Rusta (`rustc`, `cargo`, `rustup`, `rust-analyzer`, `rust-analyzer-mcp`).
+
+* **Co offloadować na `homelab` przez `rex`:** całą pracę z Rustem (kompilacja, `cargo test`, `clippy`, `rustfmt`, `rust-analyzer`, formalna weryfikacja / Kani) oraz wszystkie zadania i testy, które nie wymagają macOS ani Apple SDK — w szczególności testy i lint Pythona, Node/TypeScript/pnpm/Vitest/ESLint/Playwright, walidację architektury i dokumentacji, budowanie stron statycznych i przenośne checki (`check-fast-portable`).
+* **Jak uruchamiać:** użyj skilla `rex` i uruchamiaj zdalnie na hoście **`homelab`** (`$UNPOLAR_LINUX_HOST`, domyślnie `homelab`), np. przez helper `tools/rex-offload` / targety `make offload-*` w repozytorium albo bezpośrednio przez `rex -S homelab run --wait` (synchronizując stan repo lub pracując na worktree na `homelab`).
+* **Co zostaje na Macu:** wyłącznie zadania wymagające macOS, Apple SDK lub sprzętu Apple (`xcodebuild`, Apple Swift/iOS/iPadOS/macOS SDK, Safari extension, Metal, fizyczny `iPhone Air` / `iPad Air M3`, iOS Simulator, podpisywanie Apple).
+* **Gdy agent działa już na Linuksie (`homelab`):** wykonuj zadania linuksowe i rustowe bezpośrednio lokalnie, bez hopu przez `rex`.
+
 ## 1. Pisanie kodu
 
 * **Minimalizm i reuse:** zrób najmniejszą jasną i poprawną zmianę, która w pełni rozwiązuje zadanie. Najpierw sprawdź, czy istniejący kod, standard library, funkcje platformy albo zainstalowane dependencies już tego nie rozwiązują. Preferuj usuwanie i reuse, ale nigdy kosztem poprawności czy czytelności.
